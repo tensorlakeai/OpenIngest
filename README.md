@@ -1,11 +1,12 @@
-# Tensorlake Document AI
+# Open Ingest
 
-A bring-your-own-keys document understanding pipeline — OCR, layout analysis,
-table/figure VLM enrichment, and structured extraction — packaged as a
-[Tensorlake](https://tensorlake.ai) workflow.
+Open Ingest is a distributed ingestion API that turns unstructured data into LLM-ready outputs: layout-aware markdown, structured data from charts and figures.
 
-The same DAG that powers production document parsing at Tensorlake, open-sourced
-under Apache-2.0 so you can run it on your own infrastructure or fork it.
+It runs on Tensorlake's serverless orchestration engine: Python functions executed inside Firecracker microVMs, with S3 as the durable substrate for RPC, queues, and checkpoints. There's no separate queues or orchestration engine to wire up — the runtime treats S3 as the system of record, so every stage of an ingestion pipeline is durable and resumable by default. 
+
+This codebase has been in production for over a year, processing documents for Tensorlake's customers across finance, healthcare, and legal workloads. We're open-sourcing it so developers can build their own ingestion pipelines on the same runtime — fork the repo, write Python functions for whatever extraction, enrichment, or routing logic your project needs, and Tensorlake orchestrate handles scheduling, scaling, and durability. 
+
+Open Ingest is also the reference implementation for ingestion projects using Tensorlake's Orchestration engine: if you want to see how durable execution, microVM sandboxing, and S3-backed coordination compose into a real production system, the code is here.
 
 ---
 
