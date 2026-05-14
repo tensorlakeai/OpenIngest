@@ -1,0 +1,152 @@
+# Tensorlake Document AI
+
+A bring-your-own-keys document understanding pipeline — OCR, layout analysis,
+table/figure VLM enrichment, and structured extraction — packaged as a
+[Tensorlake](https://tensorlake.ai) workflow.
+
+The same DAG that powers production document parsing at Tensorlake, open-sourced
+under Apache-2.0 so you can run it on your own infrastructure or fork it.
+
+---
+
+## What it does
+
+Given a PDF, image, DOCX, or Office file, the workflow:
+
+1. **Normalizes** the file (P7M → inner, DOC → DOCX, Office → PDF, etc.).
+2. **Runs OCR** with the provider of your choice — five backends ship:
+
+   | `ocr_model` | Provider | Best for |
+   |-------------|----------|----------|
+   | `dotsocr-cloud` *(default)* | [DotsOCR](https://github.com/rednote-hilab/dots.ocr) on [Modal](https://modal.com) cloud GPU | Custom prompts, barcodes, our default |
+   | `dotsocr-local` | [DotsOCR](https://github.com/rednote-hilab/dots.ocr) on local GPU (Tensorlake) | Same model, your hardware |
+   | `azure-di` | [Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence) | Fast cloud OCR with cell-level table bboxes |
+   | `textract` | [AWS Textract](https://aws.amazon.com/textract/) | Native PDF, signatures, async S3 jobs |
+   | `gemini` | [Google Gemini](https://ai.google.dev/) VLM | VLM-powered semantic OCR |
+
+3. **Enriches** with VLM passes (optional): table summarization, figure
+   summarization, chart extraction, page classification, signature detection.
+4. **Extracts structured data** against a JSON schema with citation tracking.
+5. **Returns** a single `ParsedDocument` (pages, fragments, tables, structured
+   outputs, usage) — no DB, no webhooks.
+
+See [`docs/pipeline.md`](docs/pipeline.md) for the full DAG and
+[`docs/models.md`](docs/models.md) for the OCR backend comparison.
+
+---
+
+## Quickstart
+
+Two ways to run — same `ParseRequest` payload, different runner:
+
+- **Local** (`--local`) — no deploy, no Tensorlake account. Every task runs in your Python process. Best for reading, debugging, and iterating on a request.
+- **Remote** — `tl deploy` once, then each task runs in its own container with autoscaling and retries.
+
+### Local run (no deploy)
+
+```bash
+git clone https://github.com/tensorlake/document-ai
+cd document-ai
+pip install -e .
+
+export GEMINI_API_KEY=...      # cheapest OCR path — needs only this one key
+python examples/parse_pdf.py --file my.pdf --ocr-model gemini --local
+```
+
+`TENSORLAKE_API_KEY` is **not** required for local runs.
+
+### Remote run
+
+```bash
+cp .env.example .env
+$EDITOR .env                   # add TENSORLAKE_API_KEY + provider keys you'll use
+set -a; source .env; set +a
+
+tl deploy src/tensorlake_docai/workflow.py
+python examples/parse_pdf.py --file my.pdf --ocr-model dotsocr-cloud
+```
+
+For structured extraction (works in both modes):
+
+```bash
+python examples/extract_structured.py --file invoice.pdf --schema Invoice --local
+```
+
+See [`docs/running.md`](docs/running.md) for the full walkthrough — per-backend key
+matrix, VLM/structured-extraction/page-classification examples, and the
+`ParseRequest` knobs that toggle each DAG stage.
+
+---
+
+## Bring-your-own-keys
+
+The pipeline is provider-agnostic — supply only the keys for the backends you
+plan to use. The `.env.example` file groups them by feature:
+
+- **[Tensorlake](https://tensorlake.ai)** (required): `TENSORLAKE_API_KEY`
+- **[DotsOCR](https://github.com/rednote-hilab/dots.ocr) on [Modal](https://modal.com)** (`dotsocr-cloud`): `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, `DOCUMENT_AI_MODELS_BUCKET_NAME`
+- **[Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence)** (`azure-di`): `AZURE_DI_ENDPOINT`, `AZURE_DI_KEY`
+- **[AWS Textract](https://aws.amazon.com/textract/)** (`textract`): `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME`
+- **[Google Gemini](https://ai.google.dev/) VLM** (`gemini`): `GEMINI_API_KEY`
+- **VLM enrichment / structured extraction**: any of `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`
+
+Missing keys silently disable the dependent feature — the rest of the pipeline
+keeps running.
+
+---
+
+## Project layout
+
+```
+document-ai/
+├── examples/                    # parse_pdf.py, extract_structured.py
+├── src/tensorlake_docai/
+│   ├── workflow.py              # `tl deploy` entrypoint (imports all tasks)
+│   ├── pipeline/                # file_converter, routing, output_formatter, api
+│   ├── ocr/                     # azure, textract, gemini, dotsocr_*, figure_ocr
+│   ├── vlm/                     # cloud + on-premise summarization
+│   ├── extraction/              # structured extraction + chunking + schemas
+│   ├── tables/                  # cross-page merging, cell grounding, correction
+│   ├── postprocess/             # header correction, formatter, output cleaner
+│   ├── models/                  # ParseResult, PageLayout, etc.
+│   ├── providers/               # LLM client wrappers
+│   ├── prompts/                 # prompt templates
+│   └── modal_runtimes/          # Modal container definitions for on-prem OCR
+├── docs/                        # pipeline.md, models.md, deployment.md
+├── pyproject.toml
+└── .env.example
+```
+
+---
+
+## Status & support
+
+- **License**: Apache-2.0
+- **Maintenance**: bug fixes and security patches, light feature work
+- **Issues**: [github.com/tensorlake/document-ai/issues](https://github.com/tensorlake/document-ai/issues)
+- **Security**: report to support@tensorlake.ai (see [`SECURITY.md`](SECURITY.md))
+- **Contributing**: see [`CONTRIBUTING.md`](CONTRIBUTING.md)
+
+---
+
+## Acknowledgments
+
+This pipeline stands on the shoulders of several open-source models and
+libraries. Credit and thanks to:
+
+- **[DotsOCR](https://github.com/rednote-hilab/dots.ocr)** (rednote-hilab) —
+  the layout + OCR model behind `dotsocr-cloud` and `dotsocr-local`. A small
+  amount of preprocessing and output-cleaning code is adapted from the
+  upstream repo (see SPDX headers in `src/tensorlake_docai/ocr/` and
+  `src/tensorlake_docai/postprocess/output_cleaner.py`).
+- **[Ovis2.5-9B](https://huggingface.co/AIDC-AI/Ovis2.5-9B)** (AIDC-AI) —
+  the VLM used for figure OCR classification and extraction when
+  `ONPREM_GPU_ENABLED=true`.
+- **[vLLM](https://github.com/vllm-project/vllm)** — the inference server
+  used inside the GPU OCR container.
+- **[jdeskew](https://github.com/phamquiluan/jdeskew)** — skew-correction
+  used during page preprocessing.
+
+The commercial OCR/VLM providers above (Azure, AWS, Google, Modal) are
+accessed via their public APIs using your own keys; no provider code is
+redistributed in this repo.
