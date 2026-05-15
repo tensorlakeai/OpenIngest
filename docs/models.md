@@ -8,16 +8,21 @@ constraints (cost, latency, features, deployment model) and pass it via
 
 | `ocr_model` | Provider | Native PDF | Cell bboxes | Forms / KV | Barcodes | Custom prompt | Hardware |
 |-------------|----------|:---:|:---:|:---:|:---:|:---:|----------|
-| `dots-ocr` | DotsOCR | converts | ✅ | ✅ | ✅ | ✅ | Tensorlake GPU worker (CUDA) |
+| `dots-ocr` | DotsOCR + Ovis2.5 | converts | ✅ | ✅ | ✅ | ✅ | CUDA GPU (local or managed) |
 | `azure-di` *(default)* | Azure Document Intelligence | ✅ | ✅ | ✅ | — | — | Azure cloud |
 | `textract` | AWS Textract | ✅ | ✅ | ✅ | — | — | AWS cloud |
 | `gemini` | Google Gemini VLM | ✅ | ✅ | partial | — | — | Google cloud |
 
-`dots-ocr` is only deployable on a CUDA-equipped host — either a
-Tensorlake deployment scheduled on the worker's `H100`/`A100-80GB` GPU
-pools, or a local `--local` run on a CUDA host. Requests that ask for
-`dots-ocr` without a GPU fail at task start with a `RequestError`
-suggesting one of the cloud backends.
+`dots-ocr` is the backend with the most serving work in this repo —
+open-sourced with the full setup (vLLM, two-stage Ovis figure OCR,
+masked-region retries). It needs a CUDA-equipped host — either a
+`--local` run on your own GPU, or a managed Tensorlake GPU
+deployment. The `@function()` decorators are pre-pinned to
+`H100`/`A100-80GB`, but GPU workers aren't part of the open
+serverless tier today — reach out to support@tensorlake.ai if you'd
+like a managed deployment. Requests that ask for `dots-ocr` without
+a GPU fail at task start with a `RequestError` suggesting one of the
+cloud backends.
 
 ## Picking a model
 
@@ -25,9 +30,9 @@ suggesting one of the cloud backends.
   table bboxes, no GPU required.
 - **Need signatures or async S3 jobs?** `textract`.
 - **VLM-style semantic OCR?** `gemini` — slower but reads context.
-- **Complex documents with local host VLM?** `dots-ocr` keeps inference on
-  your own GPU and ships the serving optimizations in this repo (vLLM,
-  two-stage Ovis figure OCR, masked-region retries).
+- **Complex documents on your own GPU?** `dots-ocr` ships with the full
+  serving setup (vLLM, two-stage Ovis figure OCR, masked-region retries).
+  Needs a CUDA host (local or managed).
 
 ## Required env vars
 
