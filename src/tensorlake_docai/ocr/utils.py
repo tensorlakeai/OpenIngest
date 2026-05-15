@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """
-Shared utilities for the local-GPU on-premise OCR pipeline.
+Shared utilities for the GPU-based `dots-ocr` pipeline.
 """
 
 import json

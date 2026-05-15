@@ -156,7 +156,7 @@ python examples/parse_pdf.py --file my.pdf --local \
 | `--table-cell-grounding` | `table_cell_grounding` | Per-cell bboxes |
 | `--figure-summarization` | `figure_summarization` | Pair with `--figure-summarization-prompt` |
 | `--figure-grounding` | `figure_grounding` | Bboxes for text regions inside figures |
-| `--figure-ocr-prompt` | `figure_ocr_prompt` | On-premise DotsOCR figure OCR override |
+| `--figure-ocr-prompt` | `figure_ocr_prompt` | DotsOCR figure OCR prompt override (`dots-ocr` only) |
 | `--chart-extraction` | `chart_extraction` | Returns chart data as JSON |
 | `--key-value-extraction` | `key_value_extraction` | Form-region KV pairs |
 | `--detect-signature` | `detect_signature` | Textract-based; needs AWS keys |

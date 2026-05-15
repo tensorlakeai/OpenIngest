@@ -216,7 +216,7 @@ def main() -> None:
     figures.add_argument(
         "--figure-ocr-prompt",
         default=None,
-        help="Override prompt for figure OCR (on-premise DotsOCR only)",
+        help="Override prompt for figure OCR (`dots-ocr` only)",
     )
     figures.add_argument(
         "--figure-grounding",

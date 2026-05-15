@@ -175,7 +175,7 @@ support `--local` for this mode.
 
 - `TENSORLAKE_MIN_CONTAINERS` — keep N warm containers per `@function`. `0`
   scales to zero (cheap, cold starts). Bump to 1–3 for low-latency prod.
-- `OCR_MEMORY_IN_GB` — memory ceiling for the on-premise OCR container.
+- `OCR_MEMORY_IN_GB` — memory ceiling for the `dots-ocr` GPU container.
   Default 12.
 - Per-function `max_containers` — set in code, currently capped at 200
   for the OCR tasks. Raise carefully — each container costs.

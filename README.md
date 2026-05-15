@@ -73,7 +73,7 @@ Layout-aware text, tables, figures, charts, formulas, headers, footers, page num
 | **Figure summarization** | `--figure-summarization` | VLM caption per figure; `--figure-summarization-prompt` overrides. |
 | **Figure grounding** | `--figure-grounding` | Bounding boxes for text regions inside figures. |
 | **Chart extraction** | `--chart-extraction` | Extracts the underlying data series as JSON — line, bar, pie, scatter. |
-| **Figure OCR prompt** | `--figure-ocr-prompt` | Override the on-premise DotsOCR figure-OCR prompt. |
+| **Figure OCR prompt** | `--figure-ocr-prompt` | Override the DotsOCR figure-OCR prompt (`dots-ocr` only). |
 
 ### Forms
 
@@ -179,7 +179,7 @@ document-ai/
 │   ├── workflow.py              # `tl deploy` entrypoint (imports all tasks)
 │   ├── pipeline/                # file_converter, routing, output_formatter, api
 │   ├── ocr/                     # azure, textract, gemini, dots_ocr_*, figure_ocr
-│   ├── vlm/                     # cloud + on-premise summarization
+│   ├── vlm/                     # cloud VLM summarization, grounding, chart extraction
 │   ├── extraction/              # structured extraction + chunking + schemas
 │   ├── tables/                  # cross-page merging, cell grounding, correction
 │   ├── postprocess/             # header correction, formatter, output cleaner

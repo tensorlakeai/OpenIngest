@@ -576,7 +576,7 @@ def should_route_to_table_merging(request, parse_result: ParseResult) -> bool:
     return True
 
 
-def route_after_ocr(parse_result: ParseResult, *, log_prefix: str, on_prem: bool = False):
+def route_after_ocr(parse_result: ParseResult, *, log_prefix: str, dots_ocr: bool = False):
     """Dispatch an OCR backend's output to the next pipeline step.
 
     Every OCR backend ends with the same downstream choice: TableMerging if
@@ -587,9 +587,9 @@ def route_after_ocr(parse_result: ParseResult, *, log_prefix: str, on_prem: bool
     Args:
         parse_result: ParseResult produced by the OCR backend.
         log_prefix: Tag for ``🔀`` log lines (e.g. ``"FULL_PAGE_AZURE"``).
-        on_prem: If True, use the on-prem predicates that additionally gate
-            VLM/SE on the actual presence of tables/figures/forms in the
-            extracted layout. Used by the local-GPU dots backend.
+        dots_ocr: If True, use the dots-ocr predicates that additionally
+            gate VLM/SE on the actual presence of tables/figures/forms in
+            the extracted layout.
 
     Returns:
         Either a ``ParseResult`` (terminal OutputFormatter step) or a
@@ -610,10 +610,10 @@ def route_after_ocr(parse_result: ParseResult, *, log_prefix: str, on_prem: bool
         print(f"🔀 {log_prefix} → TableMerging")
         return TableMerging().run.future(parse_result)
 
-    if on_prem:
-        go_output = on_prem_ocr_should_go_to_output_formatter(request, parse_result)
-        go_vlm = on_premise_ocr_should_go_to_vlm_extraction(request, parse_result)
-        go_se = on_premise_ocr_should_go_to_structured_extraction(request, parse_result)
+    if dots_ocr:
+        go_output = dots_ocr_should_go_to_output_formatter(request, parse_result)
+        go_vlm = dots_ocr_should_go_to_vlm_extraction(request, parse_result)
+        go_se = dots_ocr_should_go_to_structured_extraction(request, parse_result)
     else:
         go_output = ocr_should_go_to_output_formatter(request)
         go_vlm = ocr_should_go_to_vlm_extraction(request, parse_result)
@@ -635,8 +635,8 @@ def route_after_ocr(parse_result: ParseResult, *, log_prefix: str, on_prem: bool
     return format_final_output(parse_result)
 
 
-def on_prem_ocr_should_go_to_output_formatter(request, parse_result: ParseResult) -> bool:
-    """Go to OutputFormatter if no further processing needed for on-premise OCR"""
+def dots_ocr_should_go_to_output_formatter(request, parse_result: ParseResult) -> bool:
+    """Go to OutputFormatter if no further processing needed for dots-ocr."""
     has_table, has_figure, has_chart, has_form = _check_has_table_and_figure_and_chart_and_form(
         parse_result
     )
@@ -672,9 +672,11 @@ def ocr_should_go_to_vlm_extraction(request, parse_result: ParseResult) -> bool:
     )
 
 
-def on_premise_ocr_should_go_to_vlm_extraction(request, parse_result: ParseResult) -> bool:
-    """After on_premiseOCR, go to VLM if VLM tasks are needed,
-    here we check if table summarization or figure summarization is needed since figure summarization is not included in on-premise OCR anymore
+def dots_ocr_should_go_to_vlm_extraction(request, parse_result: ParseResult) -> bool:
+    """After dots-ocr, go to VLM if VLM tasks are needed.
+
+    Checks table_summarization / figure_summarization explicitly since
+    figure summarization is no longer baked into the dots-ocr path.
     """
     has_table, has_figure, has_chart, has_form = _check_has_table_and_figure_and_chart_and_form(
         parse_result
@@ -703,13 +705,13 @@ def ocr_should_go_to_structured_extraction(request, parse_result: ParseResult) -
     return has_structured_extraction and not has_vlm_tasks
 
 
-def on_premise_ocr_should_go_to_structured_extraction(request, parse_result: ParseResult) -> bool:
+def dots_ocr_should_go_to_structured_extraction(request, parse_result: ParseResult) -> bool:
     """Go to StructuredExtraction if SE needed but no VLM tasks"""
     has_structured_extraction = request.structured_extraction or (
         request.structured_extraction_requests and len(request.structured_extraction_requests) > 0
     )
 
-    has_vlm_tasks = on_premise_ocr_should_go_to_vlm_extraction(request, parse_result)
+    has_vlm_tasks = dots_ocr_should_go_to_vlm_extraction(request, parse_result)
 
     return has_structured_extraction and not has_vlm_tasks
 

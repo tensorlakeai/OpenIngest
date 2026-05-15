@@ -31,7 +31,7 @@ from tensorlake_docai.pipeline.routing import (
     ocr_should_go_to_output_formatter,
     ocr_should_go_to_structured_extraction,
     ocr_should_go_to_vlm_extraction,
-    on_premise_ocr_should_go_to_vlm_extraction,
+    dots_ocr_should_go_to_vlm_extraction,
     is_markdown_table,
     markdown_to_html_table,
 )
@@ -1766,7 +1766,7 @@ class TableMerging:
         # Special handling for VLM extraction to support dots-ocr
         elif ocr_should_go_to_vlm_extraction(result.request, result) or (
             result.request.ocr_model == "dots-ocr"
-            and on_premise_ocr_should_go_to_vlm_extraction(result.request, result)
+            and dots_ocr_should_go_to_vlm_extraction(result.request, result)
         ):
             print("🔀 TableMerging → VLMExtractionTask")
             return VLMExtractionTask().run.future(result)

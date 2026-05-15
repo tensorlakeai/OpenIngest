@@ -373,7 +373,7 @@ class ParseRequest(BaseModel):
     table_merging: bool = False
     figure_summarization: Optional[bool] = False
     figure_summarization_prompt: Optional[str] = None
-    figure_ocr_prompt: Optional[str] = None  # For automatic figure OCR in on-premise DotsOCR
+    figure_ocr_prompt: Optional[str] = None  # For automatic figure OCR in the `dots-ocr` path
     # This is to make the full page image in table and figure summarization optional
     chart_extraction: Optional[bool] = False
     table_cell_grounding: Optional[bool] = False

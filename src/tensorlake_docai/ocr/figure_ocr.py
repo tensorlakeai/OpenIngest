@@ -31,9 +31,9 @@ from tensorlake_docai.pipeline.api import PageFragmentType
 from tensorlake_docai.pipeline.routing import (
     pil_image_to_base64,
     should_route_to_table_merging,
-    on_prem_ocr_should_go_to_output_formatter,
-    on_premise_ocr_should_go_to_vlm_extraction,
-    on_premise_ocr_should_go_to_structured_extraction,
+    dots_ocr_should_go_to_output_formatter,
+    dots_ocr_should_go_to_vlm_extraction,
+    dots_ocr_should_go_to_structured_extraction,
 )
 from tensorlake_docai.ocr.utils import BatchProcessor
 from tensorlake_docai.tables.table_merging import TableMerging
@@ -651,15 +651,15 @@ class OvisFigureOCRTask(BatchProcessor):
             print("🔀 OvisFigureOCRTask → TableMerging")
             return TableMerging().run.future(parse_result)
 
-        elif on_prem_ocr_should_go_to_output_formatter(parse_result.request, parse_result):
+        elif dots_ocr_should_go_to_output_formatter(parse_result.request, parse_result):
             print("🔀 OvisFigureOCRTask → OutputFormatter")
             return format_final_output(parse_result)
 
-        elif on_premise_ocr_should_go_to_vlm_extraction(parse_result.request, parse_result):
+        elif dots_ocr_should_go_to_vlm_extraction(parse_result.request, parse_result):
             print("🔀 OvisFigureOCRTask → VLMExtractionTask")
             return VLMExtractionTask().run.future(parse_result)
 
-        elif on_premise_ocr_should_go_to_structured_extraction(parse_result.request, parse_result):
+        elif dots_ocr_should_go_to_structured_extraction(parse_result.request, parse_result):
             print("🔀 OvisFigureOCRTask → StructuredExtraction")
             return StructuredExtraction().run.future(parse_result)
 

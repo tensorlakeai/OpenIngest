@@ -13,10 +13,10 @@ constraints (cost, latency, features, deployment model) and pass it via
 | `textract` | AWS Textract | ✅ | ✅ | ✅ | — | — | AWS cloud |
 | `gemini` | Google Gemini VLM | ✅ | ✅ | partial | — | ✅ | Google cloud |
 
-`dots-ocr` is only deployable when a GPU worker is available — i.e. an
-on-prem Tensorlake deployment with `LOCAL_GPU_ENABLED=true` and
-`GPU_MODELS` configured on the worker, or a local `--local` run on a
-CUDA-equipped host. Requests that ask for `dots-ocr` without a GPU are
+`dots-ocr` is only deployable when a GPU worker is available — i.e. a
+Tensorlake deployment with `LOCAL_GPU_ENABLED=true` and `GPU_MODELS`
+configured on the worker, or a local `--local` run on a CUDA-equipped
+host. Requests that ask for `dots-ocr` without a GPU are
 rejected upfront with a `RequestError` suggesting one of the cloud backends.
 
 ## Picking a model

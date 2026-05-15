@@ -106,7 +106,7 @@ By calling `route_after_ocr`, your backend automatically participates in:
   set and the relevant fragments exist in your output.
 - **Output formatting** as the terminal step.
 
-Pass `on_prem=True` if your backend, like `dots_ocr_local_gpu`, gates
+Pass `dots_ocr=True` if your backend, like `dots_ocr_local_gpu`, gates
 VLM/SE on the actual presence of tables/figures/forms in the extracted
 layout instead of just the request flags.
 

@@ -491,4 +491,4 @@ class DotsOCRLocalGPUTask(BatchProcessor):
             print("🔀 DotsOCRLocalGPUTask → OvisFigureOCRTask (separate GPU)")
             return OvisFigureOCRTask().run.future(parse_result)
 
-        return route_after_ocr(parse_result, log_prefix="DotsOCRLocalGPUTask", on_prem=True)
+        return route_after_ocr(parse_result, log_prefix="DotsOCRLocalGPUTask", dots_ocr=True)
