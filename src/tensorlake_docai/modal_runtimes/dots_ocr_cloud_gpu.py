@@ -78,16 +78,8 @@ image = (
     .pip_install("tensorlake")
     .pip_install("pyzbar==0.1.9")
     .pip_install("markdownify")
+    .add_local_python_source("tensorlake_docai", copy=True)
     .run_function(_bake_model_weights)
-    .add_local_python_source("simple_page_creator")
-    .add_local_python_source("output_cleaner")
-    .add_local_python_source("image_preprocessing_utils")
-    .add_local_python_source("workflow_utils")
-    .add_local_python_source("intermediate_objects")
-    .add_local_python_source("layout_objects")
-    .add_local_python_source("api")
-    .add_local_python_source("dotsocr_prompts")
-    .add_local_python_source("on_premise_ocr_utils")
 )
 
 app = modal.App(DEPLOYMENT_APP_NAME)
@@ -130,7 +122,7 @@ def render_pdf_pages_worker(pdf_bytes, subrange, dims_dict):
     cpu=4.0,
     memory=32768,  # 32 GB in MiB (32 * 1024)
     scaledown_window=120,
-    min_containers=1,
+    min_containers=0,
 )
 @modal.concurrent(
     max_inputs=DOTS_OCR_MAX_CONCURRENT_REQUESTS, target_inputs=DOTS_OCR_TARGET_CONCURRENT_REQUESTS
@@ -1225,7 +1217,7 @@ class DotsOCRInference:
     retries=2,
     # max_containers=3,
     cpu=2.0,
-    min_containers=1,  # Keep at least 1 container warm to avoid cold starts
+    min_containers=0,
     memory=16384,  # 16 GB is sufficient for Ovis 9B model (reduced from 32GB)
     scaledown_window=120,  # Match DotsOCR's window for consistency
 )

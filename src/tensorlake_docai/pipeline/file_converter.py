@@ -38,7 +38,7 @@ from tensorlake_docai.models.layout_objects import (
 
 # Module-level sentinel; the actual class is lazily imported inside the
 # on-premise GPU dispatch path (see usage below) so the import is skipped
-# when ONPREM_GPU_ENABLED is not set.
+# when LOCAL_GPU_ENABLED is not set.
 DotsOCRLocalGPUTask = None
 
 SECRETS = [
@@ -47,7 +47,7 @@ SECRETS = [
     "AWS_REGION",
     "MODAL_TOKEN_ID",
     "MODAL_TOKEN_SECRET",
-    "ONPREM_GPU_ENABLED",
+    "LOCAL_GPU_ENABLED",
     # "AWS_SESSION_TOKEN", # only for local test
 ]
 
@@ -953,7 +953,7 @@ def normalize_file_type_and_upload(raw_request: dict) -> ParseResult | dict:
         f"DEBUG: raw_request file_bytes: {repr(raw_request.get('file_bytes', 'NOT_PROVIDED')[:50] if raw_request.get('file_bytes') else None)}"
     )
     print(f"DEBUG: raw_request form_filling: {repr(raw_request.get('form_filling'))}")
-    print(f"DEBUG: env ONPREM_GPU_ENABLED: {os.getenv('ONPREM_GPU_ENABLED')}")
+    print(f"DEBUG: env LOCAL_GPU_ENABLED: {os.getenv('LOCAL_GPU_ENABLED')}")
 
     request = ParseRequest.model_validate(raw_request)
     print(f"DEBUG: request.form_filling: {repr(request.form_filling)}")

@@ -4,10 +4,25 @@ Efficient implementation of adaptive_threhsold.py. Delete the other file if requ
 """
 
 import os
+from typing import Optional
 
 import modal
 
-from tensorlake_docai.ocr.utils import STRIKETHROUGH_APP_NAME, modal_environment_name
+from tensorlake_docai.preprocess.strikethrough import (
+    STRIKETHROUGH_DETECTOR_HF_REPO,
+    STRIKETHROUGH_DETECTOR_REVISION,
+)
+
+# Inlined from tensorlake_docai.ocr.utils so the Modal image's module-import
+# step doesn't transitively pull in pipeline/routing.py and its heavy deps
+# (boto3, pymupdf, pandas, etc.). Keep these two definitions in sync with
+# utils.py.
+STRIKETHROUGH_APP_NAME = os.environ.get("STRIKETHROUGH_APP_NAME") or "strikethrough_detector"
+
+
+def modal_environment_name() -> Optional[str]:
+    return os.environ.get("MODAL_ENVIRONMENT") or None
+
 
 # Set PyTorch CUDA memory allocation configuration
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
@@ -744,12 +759,6 @@ def process_strikethrough_and_char_detection(page_images, model, image_processor
     return strike_results
 
 
-from tensorlake_docai.preprocess.strikethrough import (
-    STRIKETHROUGH_DETECTOR_HF_REPO,
-    STRIKETHROUGH_DETECTOR_REVISION,
-)
-
-
 def _prefetch_strikethrough_model():
     """Bake the strikethrough detector weights into the Modal image."""
     from transformers import AutoImageProcessor, AutoModelForObjectDetection
@@ -769,6 +778,9 @@ image = (
     .pip_install("numpy")
     .pip_install("transformers")
     .pip_install("torchvision")
+    .pip_install("huggingface_hub")
+    .pip_install("tensorlake")
+    .add_local_python_source("tensorlake_docai", copy=True)
     .run_function(_prefetch_strikethrough_model)
 )
 app = modal.App(STRIKETHROUGH_APP_NAME)

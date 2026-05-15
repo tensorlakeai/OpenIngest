@@ -30,6 +30,7 @@ def modal_environment_name() -> Optional[str]:
     # Returns None when unset so Modal falls back to the workspace default.
     return os.environ.get("MODAL_ENVIRONMENT") or None
 
+
 # OCR Constants
 PADDING = 4
 OCR_LAYOUT_MIN_PIXELS = 3136  # Standard minimum
