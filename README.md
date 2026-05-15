@@ -70,6 +70,8 @@ python examples/parse_pdf.py --file my.pdf --ocr-model gemini --local
 
 Results are written to debug/
 
+Add `--draw-bboxes` to also write `debug/bbox_page_N.png` per page, with fragment bounding boxes overlayed on the rendered page image — handy for sanity-checking layout output. Local files only.
+
 `TENSORLAKE_API_KEY` is **not** required for local runs.
 
 `--local` only changes where the workflow itself runs — it doesn't bypass external OCR backends. If you pick `dotsocr-cloud` or `dotsocr-local`, you still need a one-time `modal deploy` of `src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py` plus `MODAL_TOKEN_ID` / `MODAL_TOKEN_SECRET`. Other backends (`azure-di`, `textract`, `gemini`) need their own provider keys.

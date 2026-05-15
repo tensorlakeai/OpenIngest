@@ -23,6 +23,7 @@ from tensorlake.applications import run_local_application, run_remote_applicatio
 
 from tensorlake_docai.pipeline.api import ParseRequest, ParsedDocument
 from tensorlake_docai.pipeline.file_converter import normalize_file_type_and_upload
+from tensorlake_docai.postprocess.draw_bboxes import visualize_document_bboxes
 from tensorlake_docai.postprocess.formatter import page_to_markdown
 
 MIME_BY_EXT = {
@@ -77,6 +78,11 @@ def main() -> None:
         "--local", action="store_true", help="Run in-process instead of remote deploy"
     )
     parser.add_argument("--out", default="debug", help="Output directory")
+    parser.add_argument(
+        "--draw-bboxes",
+        action="store_true",
+        help="Also write per-page PNGs with fragment bounding boxes overlayed",
+    )
     args = parser.parse_args()
 
     req = build_request(args.file, args.ocr_model, args.pages)
@@ -101,6 +107,18 @@ def main() -> None:
 
     for page in parsed.pages or []:
         (out_dir / f"page_{page.page_number}.md").write_text(page_to_markdown(page, req))
+
+    if args.draw_bboxes:
+        is_url = args.file.startswith("s3://") or args.file.startswith("http")
+        if is_url:
+            print("--draw-bboxes: skipping, remote URLs are not supported (pass a local file)")
+        else:
+            visualize_document_bboxes(
+                parsed,
+                file_path=args.file,
+                output_prefix=str(out_dir / "bbox_page"),
+            )
+
     print(f"Wrote results to {out_dir}/")
 
 
