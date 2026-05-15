@@ -329,5 +329,3 @@ flowchart TD
     class DOCX,DOC,EXCEL,CSV,TXT noOCR
     class CONVERT converter
 ```
-
-
