@@ -8,6 +8,10 @@ import os
 import modal
 
 from tensorlake_docai.ocr.utils import STRIKETHROUGH_APP_NAME, modal_environment_name
+from tensorlake_docai.preprocess.strikethrough import (
+    STRIKETHROUGH_DETECTOR_HF_REPO,
+    STRIKETHROUGH_DETECTOR_REVISION,
+)
 
 # Set PyTorch CUDA memory allocation configuration
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
@@ -742,12 +746,6 @@ def process_strikethrough_and_char_detection(page_images, model, image_processor
         )
 
     return strike_results
-
-
-from tensorlake_docai.preprocess.strikethrough import (
-    STRIKETHROUGH_DETECTOR_HF_REPO,
-    STRIKETHROUGH_DETECTOR_REVISION,
-)
 
 
 def _prefetch_strikethrough_model():

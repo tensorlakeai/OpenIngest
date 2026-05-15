@@ -58,9 +58,7 @@ MIME_BY_EXT = {
 
 def _parse_class_pair(raw: str) -> PageClassDefinition:
     if ":" not in raw:
-        raise argparse.ArgumentTypeError(
-            f"--classify expects 'name:description', got: {raw!r}"
-        )
+        raise argparse.ArgumentTypeError(f"--classify expects 'name:description', got: {raw!r}")
     name, _, desc = raw.partition(":")
     name, desc = name.strip(), desc.strip()
     if not name or not desc:
