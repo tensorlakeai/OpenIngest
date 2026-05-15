@@ -192,26 +192,6 @@ def markdown_to_html_table(markdown: str) -> str:
     return "".join(html_parts)
 
 
-_LOCAL_GPU_TRUTHY = {"1", "true", "yes", "on"}
-
-
-def _local_gpu_enabled() -> bool:
-    return os.environ.get("LOCAL_GPU_ENABLED", "").lower() in _LOCAL_GPU_TRUTHY
-
-
-def validate_ocr_model_availability(request: ParseRequest) -> None:
-    """Reject ocr_model choices that the current environment can't serve."""
-    if request.ocr_model == "dots-ocr" and not _local_gpu_enabled():
-        raise RequestException(
-            message=(
-                "ocr_model='dots-ocr' requires a Tensorlake worker with GPU "
-                "(set LOCAL_GPU_ENABLED=true on a host with a local GPU, or run "
-                "with --local on a CUDA-equipped host). Otherwise pick a cloud "
-                "OCR backend: 'azure-di', 'textract', or 'gemini'."
-            )
-        )
-
-
 def validate_pdf_pages(pdf_file_path: str, requested_pages: Optional[List[int]] = None) -> int:
     """
     Get total page count from PDF. Page validation happens upstream in file_convertor.py,

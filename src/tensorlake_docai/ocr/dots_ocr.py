@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import os
 
-# GPU-only OCR task - always uses local GPU
 # Force offline mode for DotsOCR
 
 from tensorlake.applications import function, Retries, cls, RequestContext
@@ -27,7 +26,6 @@ from tensorlake_docai.prompts.dotsocr_prompts import DOTSOCR_LAYOUT_PROMPT
 from tensorlake_docai.ocr.figure_ocr import OvisFigureOCRTask
 
 SECRETS = [
-    "GPU_MODELS",
     "OPENAI_API_KEY",
     "USE_AZURE_OPENAI",
     "AZURE_OPENAI_ENDPOINT",
@@ -38,12 +36,11 @@ SECRETS = [
 # GPU-specific config
 OCR_GPU_MEMORY_UTILIZATION = 0.85
 MEMORY_IN_GB = int(os.getenv("OCR_GPU_MEMORY_IN_GB", "32"))
-_gpu_models_env = os.getenv("GPU_MODELS")
-GPU_MODELS = _gpu_models_env.split(",") if _gpu_models_env else None
+GPU_MODELS = ["H100", "A100-80GB"]
 
 
 @cls()
-class DotsOCRLocalGPUTask(BatchProcessor):
+class DotsOCRTask(BatchProcessor):
     def __init__(self):
         # Don't pass batch_size=None explicitly - let BatchProcessor handle it
         super().__init__(memory_gb=MEMORY_IN_GB / 8)
@@ -441,12 +438,14 @@ class DotsOCRLocalGPUTask(BatchProcessor):
     )
     def run(self, parse_result: ParseResult) -> ParseResult:
 
-        if GPU_MODELS is None:
+        import torch
+
+        if not torch.cuda.is_available():
             raise RequestException(
                 message=(
-                    "ocr_model='dots-ocr' requires GPU_MODELS to be configured on the "
-                    "worker. Set GPU_MODELS (e.g. 'A100-80GB:1') in the deployment env, or "
-                    "pick a cloud OCR backend (azure-di, textract, gemini)."
+                    "ocr_model='dots-ocr' requires a CUDA-equipped worker, but no GPU "
+                    "is available. Pick a cloud OCR backend (azure-di, textract, gemini) "
+                    "or run on a GPU host."
                 )
             )
 
@@ -488,7 +487,7 @@ class DotsOCRLocalGPUTask(BatchProcessor):
         )
 
         if has_figures:
-            print("🔀 DotsOCRLocalGPUTask → OvisFigureOCRTask (separate GPU)")
+            print("🔀 DotsOCRTask → OvisFigureOCRTask (separate GPU)")
             return OvisFigureOCRTask().run.future(parse_result)
 
-        return route_after_ocr(parse_result, log_prefix="DotsOCRLocalGPUTask", dots_ocr=True)
+        return route_after_ocr(parse_result, log_prefix="DotsOCRTask", dots_ocr=True)

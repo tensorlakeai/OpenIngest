@@ -33,9 +33,9 @@ Given a PDF, image, DOCX, or Office file, the workflow:
 
    | `ocr_model` | Provider | Best for |
    |-------------|----------|----------|
-   | `dots-ocr` | [DotsOCR](https://github.com/rednote-hilab/dots.mocr) on a GPU worker | Complex documents on hardware you control; ships with our serving optimizations (vLLM, two-stage Ovis figure OCR, masked-region retries) |
+   | `dots-ocr` | [DotsOCR](https://github.com/rednote-hilab/dots.mocr) on a GPU worker | Complex documents; ships with our serving optimizations (vLLM, two-stage Ovis figure OCR, masked-region retries) |
    | `azure-di` *(default)* | [Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence) | Fast cloud OCR with cell-level table bboxes |
-   | `textract` | [AWS Textract](https://aws.amazon.com/textract/) | Native PDF, signatures, async S3 jobs |
+   | `textract` | [AWS Textract](https://aws.amazon.com/textract/) | Native PDF, async S3 jobs |
    | `gemini` | [Google Gemini](https://ai.google.dev/) VLM | VLM-powered semantic OCR |
 
 3. **Enriches** with VLM passes (optional): table summarization, figure
@@ -55,7 +55,7 @@ Each stage is independent — toggle only what you need. Every feature below is 
 
 ### Layout & OCR (always on)
 
-Layout-aware text, tables, figures, charts, formulas, headers, footers, page numbers, and reading order — across five interchangeable OCR backends ([`docs/models.md`](docs/models.md)). Output is a `ParsedDocument` with per-fragment bounding boxes and `ref_id`s, so anything downstream can re-locate the source pixels.
+Layout-aware text, tables, figures, charts, formulas, headers, footers, page numbers, and reading order — across four interchangeable OCR backends ([`docs/models.md`](docs/models.md)). Output is a `ParsedDocument` with per-fragment bounding boxes and `ref_id`s, so anything downstream can re-locate the source pixels.
 
 ### Table enrichment
 
@@ -63,7 +63,7 @@ Layout-aware text, tables, figures, charts, formulas, headers, footers, page num
 |---|---|---|
 | **Cross-page table merging** | `--table-merging` | Stitches tables that wrap across pages, and same-page tables split by intervening text. Uses a fast Gemini "is this a continuation?" prompt per pair and falls back to a visual-alignment pass when column counts disagree. |
 | **Table summarization** | `--table-summarization` | One-sentence VLM summary attached to each table; `--table-summarization-prompt` overrides the default. |
-| **Table cell grounding** | `--table-cell-grounding` | Per-cell bounding boxes — useful for click-to-source UIs. |
+| **Table cell grounding** | `--table-cell-grounding` | Per-cell bounding boxes — useful for click-to-source UIs and entity location. |
 | **Table output format** | `--table-output-mode {markdown,html,json}` | Markdown by default; HTML preserves merged cells and spans. |
 
 ### Figure & chart enrichment
@@ -107,7 +107,7 @@ Layout-aware text, tables, figures, charts, formulas, headers, footers, page num
 Two ways to run — same `ParseRequest` payload, different runner:
 
 - **Local** (`--local`) — no deploy, no Tensorlake account. Every task runs in your Python process. Best for reading, debugging, and iterating on a request.
-- **Remote** — `tl deploy` once, then each task runs in its own container with autoscaling and retries.
+- **Remote on Tensorlake** — `tl deploy` once, then each task runs in its own container with autoscaling and retries.
 
 ### Local run (no deploy)
 
@@ -116,7 +116,7 @@ git clone https://github.com/tensorlake/document-ai
 cd document-ai
 pip install -e .
 
-export GEMINI_API_KEY=...      # cheapest OCR path — needs only this one key
+export GEMINI_API_KEY=...  
 python examples/parse_pdf.py --file my.pdf --ocr-model gemini --local
 ```
 
@@ -126,7 +126,7 @@ Add `--draw-bboxes` to also write `debug/bbox_page_N.png` per page, with fragmen
 
 `TENSORLAKE_API_KEY` is **not** required for local runs.
 
-`--local` only changes where the workflow itself runs — it doesn't bypass external OCR backends. Each backend needs its own provider keys (`azure-di`, `textract`, `gemini`); `dots-ocr` needs a CUDA-equipped host with `LOCAL_GPU_ENABLED=true` and `GPU_MODELS` set.
+`--local` only changes where the workflow itself runs — it doesn't bypass external OCR backends. Each backend needs its own provider keys (`azure-di`, `textract`, `gemini`); `dots-ocr` needs a CUDA-equipped host.
 
 ### Remote run
 
@@ -159,7 +159,7 @@ The pipeline is provider-agnostic — supply only the keys for the backends you
 plan to use. The `.env.example` file groups them by feature:
 
 - **[Tensorlake](https://tensorlake.ai)** (required if you want a deployed application): `TENSORLAKE_API_KEY`
-- **[DotsOCR](https://github.com/rednote-hilab/dots.mocr) on a GPU worker** (`dots-ocr`): no provider keys — set `LOCAL_GPU_ENABLED=true` and `GPU_MODELS=<pool>` (e.g. `A100-40GB:1`) on the worker. Weights (`rednote-hilab/dots.mocr` and `AIDC-AI/Ovis2.5-9B`) are pulled from Hugging Face Hub on first cold-start.
+- **[DotsOCR](https://github.com/rednote-hilab/dots.mocr) on a GPU worker** (`dots-ocr`): no provider keys — the task is pinned to `H100`/`A100-80GB` Tensorlake GPU pools. Weights (`rednote-hilab/dots.mocr` and `AIDC-AI/Ovis2.5-9B`) are pulled from Hugging Face Hub on first cold-start.
 - **[Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence)** (`azure-di`): `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`, `AZURE_DOCUMENT_INTELLIGENCE_KEY`
 - **[AWS Textract](https://aws.amazon.com/textract/)** (`textract`): `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME`
 - **[Google Gemini](https://ai.google.dev/) VLM** (`gemini`): `GEMINI_API_KEY`
@@ -215,7 +215,7 @@ libraries. Credit and thanks to:
   `src/tensorlake_docai/postprocess/output_cleaner.py`).
 - **[Ovis2.5-9B](https://huggingface.co/AIDC-AI/Ovis2.5-9B)** (AIDC-AI) —
   the VLM used for figure OCR classification and extraction when
-  `LOCAL_GPU_ENABLED=true`.
+  `ocr_model='dots-ocr'`.
 - **[vLLM](https://github.com/vllm-project/vllm)** — the inference server
   used inside the GPU OCR container.
 - **[jdeskew](https://github.com/phamquiluan/jdeskew)** — skew-correction

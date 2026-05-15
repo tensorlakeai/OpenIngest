@@ -24,8 +24,8 @@ from tensorlake_docai.ocr.azure import FullPageAzureTask  # noqa: F401
 from tensorlake_docai.ocr.textract import FullPageTextractTask  # noqa: F401
 from tensorlake_docai.ocr.gemini import FullPageGeminiTask  # noqa: F401
 
-# `dots-ocr` GPU path (gated by `routing.validate_ocr_model_availability`).
-from tensorlake_docai.ocr.dots_ocr_local_gpu import DotsOCRLocalGPUTask  # noqa: F401
+# `dots-ocr` GPU path — requires a CUDA-equipped Tensorlake worker.
+from tensorlake_docai.ocr.dots_ocr import DotsOCRTask  # noqa: F401
 from tensorlake_docai.ocr.figure_ocr import OvisFigureOCRTask  # noqa: F401
 
 # Post-OCR enrichment.
