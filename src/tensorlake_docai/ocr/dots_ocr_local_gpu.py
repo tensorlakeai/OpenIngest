@@ -17,8 +17,6 @@ from tensorlake_docai.pipeline.routing import (
     on_premise_ocr_should_go_to_vlm_extraction,
     on_premise_ocr_should_go_to_structured_extraction,
     should_route_to_table_merging,
-    is_model_downloaded,
-    download_model,
 )
 from tensorlake_docai.vlm.cloud import VLMExtractionTask
 from tensorlake_docai.postprocess.header_correction import correct_document_headers
@@ -38,12 +36,8 @@ from tensorlake_docai.prompts.dotsocr_prompts import DOTSOCR_LAYOUT_PROMPT
 from tensorlake_docai.ocr.figure_ocr import OvisFigureOCRTask
 
 SECRETS = [
-    "AWS_ACCESS_KEY_ID",
-    "AWS_SECRET_ACCESS_KEY",
-    "AWS_REGION",
-    "OCR_MODEL_NAME",
-    "DOCUMENT_AI_MODELS_BUCKET_NAME",
     "GPU_MODELS",
+    "OPENAI_API_KEY",
     "USE_AZURE_OPENAI",
     "AZURE_OPENAI_ENDPOINT",
     "AZURE_OPENAI_API_KEY",
@@ -119,20 +113,10 @@ class DotsOCRLocalGPUTask(BatchProcessor):
         print("✅ DotsOCR1.5 model initialized successfully (GPU)")
 
     def _download_model(self):
-        """Download the DotsOCR1.5 model from S3 if needed"""
+        """Download the DotsOCR1.5 model from Hugging Face Hub if needed."""
+        from huggingface_hub import snapshot_download
 
-        DOTSOCR_MODEL_DIR_S3 = "VLMs/DotsOCR1_5"
-        DOTSOCR_MODEL_NAME = "DotsOCR1_5"
-
-        DOTSOCR_MODEL_DIR = os.path.join(
-            os.path.expanduser("~/.cache/documentaimodels/VLMs"),
-            DOTSOCR_MODEL_NAME,
-        )
-
-        if not is_model_downloaded(DOTSOCR_MODEL_DIR):
-            download_model(DOTSOCR_MODEL_DIR, DOTSOCR_MODEL_DIR_S3)
-
-        return DOTSOCR_MODEL_DIR
+        return snapshot_download(repo_id="rednote-hilab/dots.mocr")
 
     def _check_repetition_during_generation(self, current_text: str, context: str = "") -> bool:
         """
@@ -457,7 +441,7 @@ class DotsOCRLocalGPUTask(BatchProcessor):
         timeout=30 * 60,
         cpu=4,
         memory=MEMORY_IN_GB,
-        ephemeral_disk=2,
+        ephemeral_disk=25,
         gpu=GPU_MODELS,
         secrets=SECRETS,
         retries=Retries(max_retries=2),
@@ -466,10 +450,14 @@ class DotsOCRLocalGPUTask(BatchProcessor):
     )
     def run(self, parse_result: ParseResult) -> ParseResult:
 
-        # This is for testing only, in production, GPU_MODELS should be set
         if GPU_MODELS is None:
-            print("GPU_MODELS not set — routing to OvisFigureOCRTask")
-            return OvisFigureOCRTask().run.future(parse_result)
+            raise RequestException(
+                message=(
+                    "ocr_model='dotsocr-local' requires GPU_MODELS to be configured on the "
+                    "worker. Set GPU_MODELS (e.g. 'A100-80GB:1') in the deployment env, or "
+                    "use ocr_model='dotsocr-cloud' (Modal-hosted) on Tensorlake Cloud."
+                )
+            )
 
         print(f"Start OCR inference with DotsOCR1.5, model directory: {self.model_dir}")
 

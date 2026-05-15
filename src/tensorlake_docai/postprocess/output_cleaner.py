@@ -10,7 +10,7 @@ Features:
 4. Generates a before-and-after cleaning report.
 """
 
-# Modified fromhttps://github.com/rednote-hilab/dots.ocr/blob/master/dots_ocr/utils/output_cleaner.py
+# Modified fromhttps://github.com/rednote-hilab/dots.mocr/blob/master/dots_ocr/utils/output_cleaner.py
 # Added Extract Outermost JSON Array and plain text ocr output detection from original parsing code
 # Improved the cleaning code to handle the last meaningful content and trailing empty/incomplete table elements
 

@@ -18,6 +18,7 @@ from tensorlake_docai.ocr.utils import (
     detect_consecutive_repetition,
     create_masked_image,
     merge_partial_outputs,
+    modal_environment_name,
     scale_bbox_to_original_coordinates,
     create_page_elements_from_dotsocr_output,
 )
@@ -42,6 +43,22 @@ PDF_RENDER_MAX_PIXELS = 11289600  # ~11.3 megapixels (matches simple_page_creato
 
 flash_attn_release = "https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.9cxx11abiTRUE-cp312-cp312-linux_x86_64.whl"
 
+DOTSOCR_MODEL_DIR = "/models/dots.mocr"
+OVIS_MODEL_DIR = "/models/Ovis2.5-9B"
+
+
+def _bake_model_weights():
+    """Download DotsOCR and Ovis weights from HF Hub into the image at build time.
+
+    Baking weights into the image layer (vs. downloading at @enter) makes cold
+    starts fast and removes the need for a pre-seeded Modal Volume.
+    """
+    from huggingface_hub import snapshot_download
+
+    snapshot_download(repo_id="rednote-hilab/dots.mocr", local_dir=DOTSOCR_MODEL_DIR)
+    snapshot_download(repo_id="AIDC-AI/Ovis2.5-9B", local_dir=OVIS_MODEL_DIR)
+
+
 image = (
     modal.Image.from_registry("nvidia/cuda:12.8.1-cudnn-devel-ubuntu24.04", add_python="3.12")
     .apt_install("poppler-utils")
@@ -57,9 +74,11 @@ image = (
     .pip_install("PyMuPDF")
     .pip_install("boto3")
     .pip_install("cryptography==46.0.5")
+    .pip_install("huggingface_hub")
     .pip_install("tensorlake")
     .pip_install("pyzbar==0.1.9")
     .pip_install("markdownify")
+    .run_function(_bake_model_weights)
     .add_local_python_source("simple_page_creator")
     .add_local_python_source("output_cleaner")
     .add_local_python_source("image_preprocessing_utils")
@@ -72,11 +91,6 @@ image = (
 )
 
 app = modal.App(DEPLOYMENT_APP_NAME)
-
-vol = modal.Volume.from_name("dots-ocr-models")
-
-ovis2_8b_vol = modal.Volume.from_name("ovis_models")
-debug_vol = modal.Volume.from_name("debug-figures", create_if_missing=True)
 
 
 # Module-level worker function for multiprocessing PDF rendering
@@ -110,7 +124,6 @@ def render_pdf_pages_worker(pdf_bytes, subrange, dims_dict):
 @app.cls(
     image=image,
     gpu="H100",
-    volumes={"/dots_ocr_model": vol, "/debug": debug_vol},
     retries=2,
     # max_containers=3,
     timeout=30 * 60,
@@ -154,9 +167,9 @@ class DotsOCRInference:
             f"✅ PDF rendering process pool initialized with {PDF_RENDER_PROCESS_POOL_SIZE} workers"
         )
 
-        self.model_dir = "/dots_ocr_model/dotsocr_1_5"
+        self.model_dir = DOTSOCR_MODEL_DIR
 
-        # Add model directory to Python path
+        # Custom modeling files live alongside the weights; trust_remote_code needs them on sys.path.
         if self.model_dir not in sys.path:
             sys.path.insert(0, self.model_dir)
 
@@ -165,7 +178,6 @@ class DotsOCRInference:
         engine_args = AsyncEngineArgs(
             model=self.model_dir,
             trust_remote_code=True,
-            download_dir=self.model_dir,
             dtype="bfloat16",
             max_num_batched_tokens=32768,
             enable_chunked_prefill=True,
@@ -182,7 +194,9 @@ class DotsOCRInference:
         # Cache Ovis class reference to avoid repeated Cls.from_name() lookups
         print("Caching Ovis class reference for cross-container calls...")
         self.ovis_cls = modal.Cls.from_name(
-            DEPLOYMENT_APP_NAME, "OvisInference", environment_name="dev"
+            DEPLOYMENT_APP_NAME,
+            "OvisInference",
+            environment_name=modal_environment_name(),
         )
 
         print("AsyncLLM engine loaded - ready for concurrent async requests")
@@ -643,11 +657,10 @@ class DotsOCRInference:
             except Exception:
                 # Fallback to timestamp if current_input_id() not available
                 input_id = int(time.time())
-            debug_dir = f"/debug/figures_{input_id}"
+            debug_dir = f"/tmp/debug_figures/figures_{input_id}"
             os.makedirs(debug_dir, exist_ok=True)
             for img, meta in zip(figures_to_process, figure_metadata):
                 img.save(f"{debug_dir}/page{meta['page']}_fig{meta['figure']}.png")
-            debug_vol.commit()
             print(f"Debug: Saved {len(figures_to_process)} cropped images to {debug_dir}")
 
         # Release full-resolution page images — all crops are already collected above.
@@ -1208,7 +1221,6 @@ class DotsOCRInference:
 @app.cls(
     image=image,
     gpu="H100",
-    volumes={"/ovis2": ovis2_8b_vol},
     timeout=30 * 60,
     retries=2,
     # max_containers=3,
@@ -1240,16 +1252,14 @@ class OvisInference:
         print("✅ CUDA initialized early for vLLM")
         # -----------------------------------------------
         """Load ONE async vLLM engine that handles all requests"""
-        import os
         from vllm import SamplingParams
         from vllm import AsyncEngineArgs, AsyncLLMEngine
         from vllm.sampling_params import StructuredOutputsParams
         from transformers import AutoTokenizer
 
         print("🚀 Loading Ovis model in Modal container (one-time initialization)...")
-        print(f"Available model files: {os.listdir('/ovis2')}")
 
-        self.model_dir = "/ovis2/AIDC-AI/ovis2_5-9B"
+        self.model_dir = OVIS_MODEL_DIR
 
         # Load tokenizer first
         print(f"Loading tokenizer from: {self.model_dir}")

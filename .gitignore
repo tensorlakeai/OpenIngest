@@ -66,3 +66,7 @@ Thumbs.db
 
 # Local example output (parse_pdf.py --out default)
 debug/
+
+# Local model weights / downloads
+model/
+models/

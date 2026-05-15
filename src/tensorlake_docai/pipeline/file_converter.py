@@ -26,6 +26,7 @@ from tensorlake_docai.pipeline.routing import (
     file_convertor_should_go_to_full_page_gemini,
     file_convertor_should_go_to_on_premise_pipeline,
     file_convertor_should_go_to_on_premise_gpu_pipeline,
+    validate_ocr_model_availability,
 )
 from tensorlake_docai.models.intermediate_objects import ParseResult
 from tensorlake_docai.models.layout_objects import (
@@ -47,10 +48,6 @@ SECRETS = [
     "MODAL_TOKEN_ID",
     "MODAL_TOKEN_SECRET",
     "ONPREM_GPU_ENABLED",
-    "USE_GEMINI_PROXY",
-    "LLM_GW_API_KEY",
-    "LLM_GW_BASE_URL",
-    "LLM_GW_MODEL_NAME",
     # "AWS_SESSION_TOKEN", # only for local test
 ]
 
@@ -961,6 +958,7 @@ def normalize_file_type_and_upload(raw_request: dict) -> ParseResult | dict:
     request = ParseRequest.model_validate(raw_request)
     print(f"DEBUG: request.form_filling: {repr(request.form_filling)}")
     print(f"DEBUG: request keys: {list(request.model_dump().keys())}")
+    validate_ocr_model_availability(request)
     converted_pdf_bytes = process_file_from_s3_or_url(request)
     print(f"DEBUG: request file_bytes: {len(request.file_bytes)}")
     try:

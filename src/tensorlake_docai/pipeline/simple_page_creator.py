@@ -72,7 +72,7 @@ class SimplePageCreator:
         import io
         from PIL import Image
 
-        # Match dots.ocr: if RGBA, composite onto white before RGB conversion
+        # Match dots.mocr: if RGBA, composite onto white before RGB conversion
         img = Image.open(io.BytesIO(data))
         img = image_preprocessing_utils.to_rgb(img)
         original_size = img.size

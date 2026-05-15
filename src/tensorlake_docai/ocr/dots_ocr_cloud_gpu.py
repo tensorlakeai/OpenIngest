@@ -5,7 +5,7 @@ from itertools import batched
 
 from tensorlake_docai.postprocess.header_correction import correct_document_headers
 from tensorlake_docai.models.intermediate_objects import ParseResult
-from tensorlake_docai.ocr.utils import DEPLOYMENT_APP_NAME, BatchProcessor
+from tensorlake_docai.ocr.utils import DEPLOYMENT_APP_NAME, BatchProcessor, modal_environment_name
 from tensorlake_docai.pipeline.output_formatter import format_final_output
 from tensorlake_docai.pipeline.simple_page_creator import ImageDimensions, consecutive_numbers
 from tensorlake_docai.extraction.structured_extraction_functions import StructuredExtraction
@@ -23,13 +23,9 @@ from tensorlake_docai.pipeline.routing import (
 )
 
 SECRETS = [
-    "AWS_ACCESS_KEY_ID",
-    "AWS_SECRET_ACCESS_KEY",
-    "AWS_REGION",
-    "OCR_MODEL_NAME",
-    "DOCUMENT_AI_MODELS_BUCKET_NAME",
     "MODAL_TOKEN_ID",
     "MODAL_TOKEN_SECRET",
+    "OPENAI_API_KEY",
     "USE_AZURE_OPENAI",
     "AZURE_OPENAI_ENDPOINT",
     "AZURE_OPENAI_API_KEY",
@@ -128,14 +124,16 @@ class DotsOCRCloudGPUTask(BatchProcessor):
             if sampling_params_dict is None:
                 sampling_params_dict = {
                     "temperature": 0.1,
-                    "top_p": 1.0,  # ← MUST be 1.0 (matches original dots.ocr default)
+                    "top_p": 1.0,  # ← MUST be 1.0 (matches original dots.mocr default)
                     "max_tokens": 16384,
                     # 'repetition_penalty': 1.05,  # Prevent endless repetition
                 }
             t0 = time.time()
             with modal.enable_output():
                 inference_cls = modal.Cls.from_name(
-                    DEPLOYMENT_APP_NAME, "DotsOCRInference", environment_name="dev"
+                    DEPLOYMENT_APP_NAME,
+                    "DotsOCRInference",
+                    environment_name=modal_environment_name(),
                 )
                 (
                     outputs,

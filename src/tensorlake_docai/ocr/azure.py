@@ -7,7 +7,7 @@ from tensorlake_docai.postprocess.header_correction import correct_document_head
 from tensorlake_docai.models.intermediate_objects import ParseResult
 from tensorlake_docai.models.layout_objects import PageLayout, PageLayoutElement
 from tensorlake_docai.pipeline.simple_page_creator import SimplePageCreator
-from tensorlake_docai.postprocess.strikethrough_preprocessor import (
+from tensorlake_docai.preprocess.strikethrough import (
     clean_page_images,
     build_multipage_pdf_bytes,
     build_cleaned_pdf_for_request,
@@ -34,18 +34,11 @@ SECRETS = [
     "AZURE_DOCUMENT_INTELLIGENCE_KEY",
     "MODAL_TOKEN_ID",
     "MODAL_TOKEN_SECRET",
-    "DOCUMENT_AI_MODELS_BUCKET_NAME",
-    "AWS_ACCESS_KEY_ID",
-    "AWS_SECRET_ACCESS_KEY",
-    "AWS_REGION",
+    "OPENAI_API_KEY",
     "USE_AZURE_OPENAI",
     "AZURE_OPENAI_ENDPOINT",
     "AZURE_OPENAI_API_KEY",
     "AZURE_OPENAI_MODEL_DEPLOYMENT_NAME",
-    "USE_GEMINI_PROXY",
-    "LLM_GW_API_KEY",
-    "LLM_GW_BASE_URL",
-    "LLM_GW_MODEL_NAME",
 ]
 
 MEMORY_IN_GB = 8

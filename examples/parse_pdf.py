@@ -23,6 +23,7 @@ from tensorlake.applications import run_local_application, run_remote_applicatio
 
 from tensorlake_docai.pipeline.api import ParseRequest, ParsedDocument
 from tensorlake_docai.pipeline.file_converter import normalize_file_type_and_upload
+from tensorlake_docai.postprocess.formatter import page_to_markdown
 
 MIME_BY_EXT = {
     ".pdf": "application/pdf",
@@ -97,8 +98,9 @@ def main() -> None:
     out_dir.mkdir(parents=True)
 
     (out_dir / "document.json").write_text(parsed.model_dump_json(indent=2))
-    for i, chunk in enumerate(parsed.chunks or []):
-        (out_dir / f"page_{i + 1}.md").write_text(chunk.content)
+
+    for page in parsed.pages or []:
+        (out_dir / f"page_{page.page_number}.md").write_text(page_to_markdown(page, req))
     print(f"Wrote results to {out_dir}/")
 
 
