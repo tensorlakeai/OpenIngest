@@ -55,14 +55,14 @@ export GEMINI_API_KEY=...
 
 `export` only lives in the current shell; new terminal = re-export.
 
-### Keys by `ocr_model` (cheapest local stacks first)
+### Keys by `ocr_model` 
 
 | `ocr_model` | Required env vars |
 |---|---|
 | `gemini` | `GEMINI_API_KEY` |
-| `azure-di` *(default)* | `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`, `AZURE_DOCUMENT_INTELLIGENCE_KEY` |
+| `azure-di` | `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`, `AZURE_DOCUMENT_INTELLIGENCE_KEY` |
 | `textract` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME` |
-| `dots-ocr` | CUDA GPU (Tensorlake worker scheduled on `H100`/`A100-80GB`, or a local `--local` run on a CUDA host) |
+| `dots-ocr` | CUDA GPU — `--local` on your own CUDA host, or a managed Tensorlake GPU deployment (contact support@tensorlake.ai) |
 
 VLM enrichment and structured extraction additionally need one of: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`.
 
@@ -74,15 +74,15 @@ Missing keys silently disable the dependent feature — the rest of the pipeline
 
 ## 2b. GPU pipeline (`dots-ocr`)
 
-`dots-ocr` runs both DotsOCR (layout + OCR) and Ovis2.5-9B (figure OCR) on a CUDA GPU — either a `--local` Python process on a CUDA-equipped host, or a Tensorlake worker scheduled on a GPU pool.
+`dots-ocr` runs both DotsOCR (layout + OCR) and Ovis2.5-9B (figure OCR) on a CUDA GPU. Two ways to host it: a `--local` Python process on your own CUDA-equipped host, or a managed Tensorlake GPU deployment. GPU workers aren't part of the open serverless tier today — contact support@tensorlake.ai if you'd like one provisioned.
 
-**Worker setup.** The two GPU tasks (`DotsOCRTask` and `OvisFigureOCRTask`) are pinned to `["H100", "A100-80GB"]` via the `gpu=` parameter on their `@function(...)` decorators. Tensorlake schedules each task on whichever pool has capacity; no env vars are required. If you need a different pool, edit the `GPU_MODELS` constant at the top of `src/tensorlake_docai/ocr/dots_ocr.py` and `src/tensorlake_docai/ocr/figure_ocr.py`.
+**Worker setup.** The two GPU tasks (`DotsOCRTask` and `OvisFigureOCRTask`) declare `gpu=["H100", "A100-80GB"]` on their `@function(...)` decorators, so the code is ready for those pools as soon as you have access. If you need a different GPU type, edit the `GPU_MODELS` constant at the top of `src/tensorlake_docai/ocr/dots_ocr.py` and `src/tensorlake_docai/ocr/figure_ocr.py`.
 
 Both tasks raise a `RequestError` at startup if `torch.cuda.is_available()` returns false, so misconfigurations fail fast instead of stalling on a CPU container.
 
-**Model weights.** Both [rednote-hilab/dots.mocr](https://huggingface.co/rednote-hilab/dots.mocr) and [AIDC-AI/Ovis2.5-9B](https://huggingface.co/AIDC-AI/Ovis2.5-9B) are pulled from Hugging Face Hub on first cold-start (~25 GB). The container caches them on its ephemeral disk for the lifetime of that container; bump `min_containers=1` on the `@function(...)` decorator in `src/tensorlake_docai/ocr/dots_ocr.py` if you want to amortize the download.
+**Model weights.** Both [rednote-hilab/dots.mocr](https://huggingface.co/rednote-hilab/dots.mocr) and [AIDC-AI/Ovis2.5-9B](https://huggingface.co/AIDC-AI/Ovis2.5-9B) are pulled from Hugging Face Hub on first cold-start (~25 GB). The container caches them on its ephemeral disk for its lifetime. Both `@function(...)` decorators already set `min_containers=1, max_containers=1`, so one warm container amortizes the download across requests; raise `max_containers` if you need to absorb more concurrent traffic (each new container pays the cold-start).
 
-**Serving optimizations.** The `dots-ocr` path is where the repo's serving work lives: vLLM async engine, two-stage Ovis classification → extraction, masked-region retry for partial DotsOCR responses, and concurrent DotsOCR/Ovis figure extraction. See `src/tensorlake_docai/ocr/dots_ocr.py` and `src/tensorlake_docai/ocr/figure_ocr.py`.
+**Serving optimizations.** The `dots-ocr` path is where the repo's serving work lives: vLLM engine, two-stage Ovis classification → type-specific extraction (with guided decoding on the classifier), masked-region iterative retry when DotsOCR shows repetition on a page, and separate GPU containers for DotsOCR vs. Ovis figure OCR with batched in-task `vllm.generate()` calls across pages/figures. DotsOCR runs first and then routes to Ovis as a downstream task — they don't run in parallel, but they each get their own GPU pool, so one isn't starved by the other. See `src/tensorlake_docai/ocr/dots_ocr.py` and `src/tensorlake_docai/ocr/figure_ocr.py`.
 
 Skip this section entirely if you only plan to use `gemini`, `azure-di`, or `textract`.
 

@@ -33,7 +33,7 @@ Given a PDF, image, DOCX, or Office file, the workflow:
 
    | `ocr_model` | Provider | Best for |
    |-------------|----------|----------|
-   | `dots-ocr` | [DotsOCR](https://github.com/rednote-hilab/dots.mocr) on a GPU worker | Complex documents; ships with our serving optimizations (vLLM, two-stage Ovis figure OCR, masked-region retries) |
+   | `dots-ocr` | [DotsOCR](https://github.com/rednote-hilab/dots.mocr) + [Ovis2.5](https://huggingface.co/AIDC-AI/Ovis2.5-9B) on a CUDA GPU | Complex documents — open-sourced with the full serving setup (vLLM, two-stage Ovis figure OCR, masked-region retries). Needs your own GPU host (`--local`) or a managed Tensorlake deployment. |
    | `azure-di`  | [Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence) | Fast cloud OCR with cell-level table bboxes |
    | `textract` | [AWS Textract](https://aws.amazon.com/textract/) | Native PDF, async S3 jobs |
    | `gemini` | [Google Gemini](https://ai.google.dev/) VLM | VLM-powered semantic OCR |
@@ -159,7 +159,7 @@ The pipeline is provider-agnostic — supply only the keys for the backends you
 plan to use. The `.env.example` file groups them by feature:
 
 - **[Tensorlake](https://tensorlake.ai)** (required if you want a deployed application): `TENSORLAKE_API_KEY`
-- **[DotsOCR](https://github.com/rednote-hilab/dots.mocr) on a GPU worker** (`dots-ocr`): no provider keys — the task is pinned to `H100`/`A100-80GB` Tensorlake GPU pools. Weights (`rednote-hilab/dots.mocr` and `AIDC-AI/Ovis2.5-9B`) are pulled from Hugging Face Hub on first cold-start.
+- **[DotsOCR](https://github.com/rednote-hilab/dots.mocr) on a CUDA GPU** (`dots-ocr`): no provider keys. Run it on any CUDA-equipped host via `--local`, or on a managed Tensorlake GPU deployment — the `@function()` decorators are already pinned to `H100`/`A100-80GB`, but GPU workers aren't part of the open serverless tier today, so reach out to support@tensorlake.ai if you'd like one provisioned. Weights (`rednote-hilab/dots.mocr` and `AIDC-AI/Ovis2.5-9B`) are pulled from Hugging Face Hub on first cold-start.
 - **[Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence)** (`azure-di`): `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`, `AZURE_DOCUMENT_INTELLIGENCE_KEY`
 - **[AWS Textract](https://aws.amazon.com/textract/)** (`textract`): `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME`
 - **[Google Gemini](https://ai.google.dev/) VLM** (`gemini`): `GEMINI_API_KEY`
@@ -167,6 +167,32 @@ plan to use. The `.env.example` file groups them by feature:
 
 Missing keys silently disable the dependent feature — the rest of the pipeline
 keeps running.
+
+---
+
+## Extending the pipeline
+
+Every stage in the workflow is a Tensorlake `@function()` you can fork, replace,
+or add to. Common extension points:
+
+- **Bring your own OCR backend.** Drop a file in `src/tensorlake_docai/ocr/`,
+  register it in `ocr/__init__.py`, widen the `ocr_model` enum in
+  `pipeline/api.py`, and import it in `workflow.py`. By calling
+  `route_after_ocr` at the end of your task, the new backend automatically
+  participates in table merging, structured extraction, VLM enrichment, and
+  the unified output format. Step-by-step walkthrough in
+  [`src/tensorlake_docai/ocr/README.md`](src/tensorlake_docai/ocr/README.md).
+- **Add a VLM enrichment pass.** Table/figure summarization, chart extraction,
+  and signature detection all live in `src/tensorlake_docai/vlm/cloud.py` as
+  batched passes over the document — add another by following the same shape.
+- **Drop in your own structured-extraction schema.** Any Pydantic `BaseModel`
+  works; the extraction task is schema-agnostic. See
+  `examples/extract_structured.py`'s `SCHEMA_REGISTRY` for the entry point.
+
+The `dots-ocr` backend doubles as the reference implementation for serving a
+GPU model on this pipeline — vLLM engine setup, model caching across
+containers, two-stage classification → extraction, and masked-region retries
+all live in `src/tensorlake_docai/ocr/dots_ocr.py` and `figure_ocr.py`.
 
 ---
 

@@ -61,7 +61,7 @@ flowchart TD
     
     OCRSelect -->|gemini<br/>Google cloud| Gemini[FullPageGeminiTask<br/>Google Gemini VLM<br/>- Semantic tags<br/>- Tables/Figures<br/>- Native PDF support]
     
-    OCRSelect -->|dots-ocr<br/>Tensorlake GPU worker| DotsOCR[DotsOCRTask<br/>DotsOCR on Tensorlake GPU worker<br/>- Layout + Markdown<br/>- Two-stage Ovis figure OCR<br/>- Barcode detection]
+    OCRSelect -->|dots-ocr<br/>CUDA GPU| DotsOCR[DotsOCRTask<br/>DotsOCR on CUDA GPU worker<br/>- Layout + Markdown<br/>- Two-stage Ovis figure OCR<br/>- Barcode detection]
     
     %% Optional Header Correction
     Azure --> HeaderOpt{Header<br/>Correction?}
@@ -136,7 +136,7 @@ flowchart LR
     E -->|azure-di| F1[Azure Document Intelligence]
     E -->|textract| F2[AWS Textract]
     E -->|gemini| F3[Google Gemini VLM]
-    E -->|dots-ocr| F4[DotsOCR on Tensorlake GPU worker]
+    E -->|dots-ocr| F4[DotsOCR on CUDA GPU worker]
     
     D --> G{Processing<br/>Needed?}
     F1 --> G
@@ -287,7 +287,7 @@ flowchart TD
 
 | `ocr_model` | Provider | Speed | Layout | Tables | Figures | Forms | Special Features |
 |-------------|----------|-------|--------|--------|---------|-------|------------------|
-| `dots-ocr` | DotsOCR on Tensorlake GPU worker | Fast | ✓ | ✓ | ✓ | - | Custom prompts, Barcodes, two-stage Ovis figure OCR |
+| `dots-ocr` | DotsOCR on CUDA GPU worker | Fast | ✓ | ✓ | ✓ | - | Custom prompts, Barcodes, two-stage Ovis figure OCR |
 | `azure-di`  | Azure Document Intelligence | Fast | ✓ | ✓ | ✓ | ✓ | Native PDF, Cell bboxes, 100pg chunks |
 | `textract` | AWS Textract | Fast | ✓ | ✓ | ✓ | ✓ | Native PDF, S3 async, Signatures |
 | `gemini` | Google Gemini VLM | Medium | ✓ | ✓ | ✓ | - | Native PDF, Semantic tagging |
