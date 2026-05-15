@@ -304,7 +304,7 @@ flowchart TD
 flowchart TD
     Input[File Input] --> Type{File Type?}
     
-    Type -->|PDF| PDF[PDF Processing<br/>✓ All OCR models<br/>✓ Page selection<br/>✓ Strikethrough cleaning]
+    Type -->|PDF| PDF[PDF Processing<br/>✓ All OCR models<br/>✓ Page selection]
     
     Type -->|Images<br/>jpg/png/tiff| IMG[Image Processing<br/>✓ All OCR models<br/>✓ RGBA conversion<br/>✓ Multi-page TIFF]
     

@@ -23,7 +23,6 @@ from tensorlake_docai.pipeline.simple_page_creator import SimplePageCreator, Ima
 from tensorlake_docai.postprocess.output_cleaner import OutputCleaner
 
 DEPLOYMENT_APP_NAME = os.environ.get("DOTS_OCR_APP_NAME") or "dots_ocr_app"
-STRIKETHROUGH_APP_NAME = os.environ.get("STRIKETHROUGH_APP_NAME") or "strikethrough_detector"
 
 
 def modal_environment_name() -> Optional[str]:

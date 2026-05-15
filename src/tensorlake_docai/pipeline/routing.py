@@ -603,7 +603,6 @@ def ocr_should_go_to_output_formatter(request) -> bool:
         or request.table_cell_grounding
         or request.page_classification_request
         or request.detect_signature
-        or request.detect_strikethrough
     )
 
 
@@ -670,7 +669,6 @@ def on_prem_ocr_should_go_to_output_formatter(request, parse_result: ParseResult
         or (request.key_value_extraction and (has_form or has_figure or has_table))
         or request.page_classification_request
         or request.detect_signature
-        or request.detect_strikethrough
     )
 
 

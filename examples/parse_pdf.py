@@ -102,7 +102,6 @@ def build_request(args: argparse.Namespace) -> ParseRequest:
         chunk_strategy=args.chunk_strategy,
         table_output_mode=args.table_output_mode,
         detect_signature=args.detect_signature,
-        detect_strikethrough=args.detect_strikethrough,
         detect_barcode=args.detect_barcode,
         table_merging=args.table_merging,
         table_summarization=args.table_summarization,
@@ -176,11 +175,6 @@ def main() -> None:
         "--detect-signature",
         action="store_true",
         help="Detect signatures (Textract; requires AWS keys)",
-    )
-    detection.add_argument(
-        "--detect-strikethrough",
-        action="store_true",
-        help="Remove strikethrough text before OCR (Modal GPU app required)",
     )
     detection.add_argument(
         "--detect-barcode", action="store_true", help="Detect barcodes in the document"

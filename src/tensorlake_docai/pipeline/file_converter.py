@@ -391,13 +391,6 @@ def validate_quota(request: ParseRequest, total_document_pages: int) -> None:
                     f"but only {quota.remaining_quota} pages remaining for {quota.resource_type.value}"
                 )
 
-        elif quota.resource_type == QuotaResourceType.STRIKETHROUGH_DETECTION:
-            if request.detect_strikethrough and pages_to_process > quota.remaining_quota:
-                raise RequestException(
-                    message=f"Quota exceeded: Strikethrough detection requested for {pages_to_process} pages "
-                    f"but only {quota.remaining_quota} pages remaining for {quota.resource_type.value}"
-                )
-
 
 def convert_to_pdf(file_path: Path) -> Path:
     temp_dir = Path(tempfile.gettempdir())

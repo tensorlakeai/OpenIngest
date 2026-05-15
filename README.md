@@ -89,7 +89,6 @@ Layout-aware text, tables, figures, charts, formulas, headers, footers, page num
 | Feature | CLI flag | What it does |
 |---|---|---|
 | **Signature detection** | `--detect-signature` | Locates signatures via Textract; needs AWS keys. |
-| **Strikethrough removal** | `--detect-strikethrough` | Erases struck-through text *before* OCR so it doesn't pollute the output. Needs the `strikethrough_detector` Modal app — see [`docs/running.md`](docs/running.md) §2b. |
 | **Barcode detection** | `--detect-barcode` | Decodes 1D/2D barcodes (QR, Code-128, etc.). |
 
 ### Page-level routing
@@ -141,13 +140,12 @@ set -a; source .env; set +a
 # See docs/running.md §2b for details.
 pip install modal
 modal deploy src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py   # dotsocr-cloud / dotsocr-local
-modal deploy src/tensorlake_docai/ocr/adaptive_threshold_stage.py        # only if you use detect_strikethrough=True
 
 tl deploy src/tensorlake_docai/workflow.py
 python examples/parse_pdf.py --file my.pdf --ocr-model dotsocr-cloud
 ```
 
-`tl deploy` and `modal deploy` are independent deploys — the Tensorlake bundle in `src/tensorlake_docai/workflow.py` orchestrates the pipeline, while the Modal apps host GPU-bound stages (DotsOCR, strikethrough detection). Re-deploy each only when its own files change.
+`tl deploy` and `modal deploy` are independent deploys — the Tensorlake bundle in `src/tensorlake_docai/workflow.py` orchestrates the pipeline, while the Modal app hosts the GPU-bound DotsOCR stage. Re-deploy each only when its own files change.
 
 For structured extraction (works in both modes):
 
@@ -190,7 +188,6 @@ document-ai/
 │   ├── vlm/                     # cloud + on-premise summarization
 │   ├── extraction/              # structured extraction + chunking + schemas
 │   ├── tables/                  # cross-page merging, cell grounding, correction
-│   ├── preprocess/              # pre-OCR page-image cleanup (strikethrough removal)
 │   ├── postprocess/             # header correction, formatter, output cleaner
 │   ├── models/                  # ParseResult, PageLayout, etc.
 │   ├── providers/               # LLM client wrappers

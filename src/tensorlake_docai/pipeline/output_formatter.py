@@ -168,12 +168,10 @@ def _calculate_usage(
 
     # Extract request flags
     detect_signature = result.request.detect_signature if result.request else False
-    detect_strikethrough = result.request.detect_strikethrough if result.request else False
 
     return Usage(
         pages_parsed=pages_parsed,
         signature_detection=detect_signature,
-        strikethrough_detection=detect_strikethrough,
         ocr_input_tokens_used=(u.ocr_input_tokens_used or 0) if u else 0,
         ocr_output_tokens_used=(u.ocr_output_tokens_used or 0) if u else 0,
         extraction_input_tokens_used=(u.extraction_input_tokens_used or 0) if u else 0,

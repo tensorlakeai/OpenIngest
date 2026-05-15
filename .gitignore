@@ -70,3 +70,4 @@ debug/
 # Local model weights / downloads
 model/
 models/
+.tensorlake/
