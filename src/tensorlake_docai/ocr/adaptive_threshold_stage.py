@@ -23,6 +23,7 @@ STRIKETHROUGH_APP_NAME = os.environ.get("STRIKETHROUGH_APP_NAME") or "strikethro
 def modal_environment_name() -> Optional[str]:
     return os.environ.get("MODAL_ENVIRONMENT") or None
 
+
 # Set PyTorch CUDA memory allocation configuration
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
