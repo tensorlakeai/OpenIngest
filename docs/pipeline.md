@@ -288,7 +288,7 @@ flowchart TD
 | `ocr_model` | Provider | Speed | Layout | Tables | Figures | Forms | Special Features |
 |-------------|----------|-------|--------|--------|---------|-------|------------------|
 | `dots-ocr` | DotsOCR on Tensorlake GPU worker | Fast | ✓ | ✓ | ✓ | - | Custom prompts, Barcodes, two-stage Ovis figure OCR |
-| `azure-di` *(default)* | Azure Document Intelligence | Fast | ✓ | ✓ | ✓ | ✓ | Native PDF, Cell bboxes, 100pg chunks |
+| `azure-di`  | Azure Document Intelligence | Fast | ✓ | ✓ | ✓ | ✓ | Native PDF, Cell bboxes, 100pg chunks |
 | `textract` | AWS Textract | Fast | ✓ | ✓ | ✓ | ✓ | Native PDF, S3 async, Signatures |
 | `gemini` | Google Gemini VLM | Medium | ✓ | ✓ | ✓ | - | Native PDF, Semantic tagging |
 

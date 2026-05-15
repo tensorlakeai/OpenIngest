@@ -34,7 +34,7 @@ Given a PDF, image, DOCX, or Office file, the workflow:
    | `ocr_model` | Provider | Best for |
    |-------------|----------|----------|
    | `dots-ocr` | [DotsOCR](https://github.com/rednote-hilab/dots.mocr) on a GPU worker | Complex documents; ships with our serving optimizations (vLLM, two-stage Ovis figure OCR, masked-region retries) |
-   | `azure-di` *(default)* | [Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence) | Fast cloud OCR with cell-level table bboxes |
+   | `azure-di`  | [Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence) | Fast cloud OCR with cell-level table bboxes |
    | `textract` | [AWS Textract](https://aws.amazon.com/textract/) | Native PDF, async S3 jobs |
    | `gemini` | [Google Gemini](https://ai.google.dev/) VLM | VLM-powered semantic OCR |
 
@@ -128,7 +128,7 @@ Add `--draw-bboxes` to also write `debug/bbox_page_N.png` per page, with fragmen
 
 `--local` only changes where the workflow itself runs — it doesn't bypass external OCR backends. Each backend needs its own provider keys (`azure-di`, `textract`, `gemini`); `dots-ocr` needs a CUDA-equipped host.
 
-### Remote run
+### Remote run on Tensorlake (Production grade)
 
 ```bash
 cp .env.example .env
