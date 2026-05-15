@@ -10,13 +10,13 @@ from typing import Optional
 # Maps the public ``ParseRequest.ocr_model`` value to the dotted path of the
 # Tensorlake ``@cls()`` that implements it. Class paths are stored as strings
 # (resolved lazily by :func:`resolve_ocr_backend`) so that GPU-only modules
-# such as ``dots_ocr_local_gpu`` — which import heavyweight CUDA deps at
+# such as ``dots_ocr`` — which import heavyweight CUDA deps at
 # module load — are only imported when actually dispatched to.
 OCR_BACKENDS: dict[str, str] = {
     "azure-di": "tensorlake_docai.ocr.azure.FullPageAzureTask",
     "textract": "tensorlake_docai.ocr.textract.FullPageTextractTask",
     "gemini": "tensorlake_docai.ocr.gemini.FullPageGeminiTask",
-    "dots-ocr": "tensorlake_docai.ocr.dots_ocr_local_gpu.DotsOCRLocalGPUTask",
+    "dots-ocr": "tensorlake_docai.ocr.dots_ocr.DotsOCRTask",
 }
 
 DEFAULT_OCR_MODEL = "azure-di"

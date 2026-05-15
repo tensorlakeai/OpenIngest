@@ -13,11 +13,11 @@ constraints (cost, latency, features, deployment model) and pass it via
 | `textract` | AWS Textract | ✅ | ✅ | ✅ | — | — | AWS cloud |
 | `gemini` | Google Gemini VLM | ✅ | ✅ | partial | — | ✅ | Google cloud |
 
-`dots-ocr` is only deployable when a GPU worker is available — i.e. a
-Tensorlake deployment with `LOCAL_GPU_ENABLED=true` and `GPU_MODELS`
-configured on the worker, or a local `--local` run on a CUDA-equipped
-host. Requests that ask for `dots-ocr` without a GPU are
-rejected upfront with a `RequestError` suggesting one of the cloud backends.
+`dots-ocr` is only deployable on a CUDA-equipped host — either a
+Tensorlake deployment scheduled on the worker's `H100`/`A100-80GB` GPU
+pools, or a local `--local` run on a CUDA host. Requests that ask for
+`dots-ocr` without a GPU fail at task start with a `RequestError`
+suggesting one of the cloud backends.
 
 ## Picking a model
 
@@ -35,10 +35,10 @@ See [`.env.example`](../.env.example) — each backend lists its keys with the
 features it unlocks. Missing keys disable that backend; the rest of the
 pipeline still runs.
 
-## Figure OCR (optional, dots-ocr only)
+## Figure OCR (dots-ocr only)
 
-When `LOCAL_GPU_ENABLED=true`, DotsOCR outputs are post-processed by
-[Ovis2.5-9B](https://huggingface.co/AIDC-AI/Ovis2.5-9B) running on the same
-GPU pool. The Ovis pass classifies each cropped figure (`BARCODE`, `CHART`,
-`DIAGRAM`, `FORM`, `TABLE`, `OTHER`) and extracts content with a
-type-specific prompt. Falls back to plain DotsOCR output when disabled.
+When `ocr_model='dots-ocr'`, DotsOCR outputs are post-processed by
+[Ovis2.5-9B](https://huggingface.co/AIDC-AI/Ovis2.5-9B) running on a
+separate GPU container. The Ovis pass classifies each cropped figure
+(`BARCODE`, `CHART`, `DIAGRAM`, `FORM`, `TABLE`, `OTHER`) and extracts
+content with a type-specific prompt.

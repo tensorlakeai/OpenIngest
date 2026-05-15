@@ -26,6 +26,19 @@ that root, so don't move `workflow.py` into a sibling `deploy/` folder.
 - Small, focused PRs. One change per PR.
 - Big refactors or new model integrations: open an issue first.
 
+## Lint checks
+
+After editing any Python file under `src/`, `tests/`, or `examples/`, run
+both formatters before reporting the task complete:
+
+```bash
+black src/ tests/ examples/
+ruff check src/ tests/ examples/
+```
+
+Fix any `ruff` errors before handing back. Don't silence rules with
+`# noqa` unless the violation is intentional and worth a brief comment.
+
 ## Dev commands
 
 ```bash

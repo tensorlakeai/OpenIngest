@@ -7,7 +7,7 @@ Local-GPU Figure OCR task using the Ovis VLM for classification and extraction.
 - Barcode detection and decoding (pyzbar, zxing)
 - Base64 image encoding option
 - Async batch processing for efficiency
-- Runs as a dedicated GPU function alongside DotsOCRLocalGPUTask
+- Runs as a dedicated GPU function alongside DotsOCRTask
 """
 
 import os
@@ -40,15 +40,12 @@ from tensorlake_docai.tables.table_merging import TableMerging
 from tensorlake_docai.vlm.cloud import VLMExtractionTask
 from tensorlake_docai.extraction.structured_extraction_functions import StructuredExtraction
 
-SECRETS = [
-    "GPU_MODELS",
-]
+SECRETS: list[str] = []
 
 # GPU-specific config for Ovis
 OVIS_GPU_MEMORY_UTILIZATION = 0.85
 OVIS_MEMORY_IN_GB = int(os.getenv("OVIS_MEMORY_IN_GB", "24"))  # Ovis needs less memory than DotsOCR
-_gpu_models_env = os.getenv("GPU_MODELS")
-GPU_MODELS = _gpu_models_env.split(",") if _gpu_models_env else None
+GPU_MODELS = ["H100", "A100-80GB"]
 
 
 @cls()
@@ -600,12 +597,14 @@ class OvisFigureOCRTask(BatchProcessor):
         Returns:
             ParseResult with updated figure elements
         """
-        if GPU_MODELS is None:
+        import torch
+
+        if not torch.cuda.is_available():
             raise RequestException(
                 message=(
-                    "OvisFigureOCRTask requires GPU_MODELS to be configured on the worker. "
-                    "Set GPU_MODELS (e.g. 'A100-80GB:1') in the deployment env, or pick "
-                    "a cloud OCR backend (azure-di, textract, gemini) that doesn't need a GPU."
+                    "OvisFigureOCRTask requires a CUDA-equipped worker, but no GPU "
+                    "is available. Pick a cloud OCR backend (azure-di, textract, gemini) "
+                    "or run on a GPU host."
                 )
             )
 

@@ -106,14 +106,14 @@ By calling `route_after_ocr`, your backend automatically participates in:
   set and the relevant fragments exist in your output.
 - **Output formatting** as the terminal step.
 
-Pass `dots_ocr=True` if your backend, like `dots_ocr_local_gpu`, gates
+Pass `dots_ocr=True` if your backend, like `dots_ocr`, gates
 VLM/SE on the actual presence of tables/figures/forms in the extracted
 layout instead of just the request flags.
 
 ## Hosting concerns
 
-The shipped `dots-ocr` backend needs a CUDA worker. The reference
-deployment is CPU-only, so `validate_ocr_model_availability` in
-[`pipeline/routing.py`](../pipeline/routing.py) rejects that model unless
-`LOCAL_GPU_ENABLED=true` is set in the worker environment. If your new
-backend has similar host requirements, add an analogous check there.
+The shipped `dots-ocr` backend needs a CUDA worker. Its tasks pin themselves
+to `["H100", "A100-80GB"]` via the `gpu=` parameter on their `@function(...)`
+decorators and raise a `RequestError` at startup if `torch.cuda.is_available()`
+is false. If your new backend has similar host requirements, add an analogous
+guard at the top of its `run()` method.
