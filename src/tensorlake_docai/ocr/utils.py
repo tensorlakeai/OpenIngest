@@ -9,6 +9,7 @@ workflow tasks.
 
 import json
 import asyncio
+import os
 import re
 from typing import List, Dict, Any, Optional, NamedTuple, Literal, Iterator
 from abc import ABC, abstractmethod
@@ -21,12 +22,18 @@ from tensorlake_docai.pipeline.api import PageFragmentType
 from tensorlake_docai.pipeline.simple_page_creator import SimplePageCreator, ImageDimensions
 from tensorlake_docai.postprocess.output_cleaner import OutputCleaner
 
-DEPLOYMENT_APP_NAME = "on-premise-ocr"
+DEPLOYMENT_APP_NAME = os.environ.get("DOTS_OCR_APP_NAME") or "dots_ocr_app"
+STRIKETHROUGH_APP_NAME = os.environ.get("STRIKETHROUGH_APP_NAME") or "strikethrough_detector"
+
+
+def modal_environment_name() -> Optional[str]:
+    # Returns None when unset so Modal falls back to the workspace default.
+    return os.environ.get("MODAL_ENVIRONMENT") or None
 
 # OCR Constants
 PADDING = 4
 OCR_LAYOUT_MIN_PIXELS = 3136  # Standard minimum
-OCR_LAYOUT_MAX_PIXELS = 11289600  # 14400 tokens      # Standard maximum from dots.ocr
+OCR_LAYOUT_MAX_PIXELS = 11289600  # 14400 tokens      # Standard maximum from dots.mocr
 
 # Fragment groupings
 TABLE_TYPES = {
@@ -93,7 +100,7 @@ def parse_dotsocr_full_page_output(output_text: str, scale_factor: float) -> Lis
         if cleaned_output.startswith("\\n"):
             cleaned_output = cleaned_output[2:]
 
-        # Match dots.ocr behavior:
+        # Match dots.mocr behavior:
         # - Try strict JSON parse first (preserves valid model output, especially long tables/HTML)
         # - Only fall back to OutputCleaner when JSON parsing fails
         layout_data: Any

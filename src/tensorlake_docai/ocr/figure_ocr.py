@@ -16,6 +16,7 @@ from typing import List, Dict
 from PIL import Image
 
 from tensorlake.applications import function, Retries, cls
+from tensorlake.applications import RequestError as RequestException
 from tensorlake_docai.models.intermediate_objects import ParseResult
 from tensorlake_docai.vlm.workflow_images import ocr_gpu_cuda_image
 from tensorlake_docai.pipeline.output_formatter import format_final_output
@@ -29,8 +30,6 @@ from tensorlake_docai.prompts.dotsocr_prompts import (
 )
 from tensorlake_docai.pipeline.api import PageFragmentType
 from tensorlake_docai.pipeline.routing import (
-    is_model_downloaded,
-    download_model,
     pil_image_to_base64,
     should_route_to_table_merging,
     on_prem_ocr_should_go_to_output_formatter,
@@ -38,16 +37,11 @@ from tensorlake_docai.pipeline.routing import (
     on_premise_ocr_should_go_to_structured_extraction,
 )
 from tensorlake_docai.ocr.utils import BatchProcessor
-from tensorlake_docai.ocr.dots_ocr_cloud_gpu import DotsOCRCloudGPUTask
 from tensorlake_docai.tables.table_merging import TableMerging
 from tensorlake_docai.vlm.cloud import VLMExtractionTask
 from tensorlake_docai.extraction.structured_extraction_functions import StructuredExtraction
 
 SECRETS = [
-    "AWS_ACCESS_KEY_ID",
-    "AWS_SECRET_ACCESS_KEY",
-    "AWS_REGION",
-    "DOCUMENT_AI_MODELS_BUCKET_NAME",
     "GPU_MODELS",
 ]
 
@@ -283,19 +277,10 @@ class OvisFigureOCRTask(BatchProcessor):
         print("✅ Ovis GPU model initialized successfully")
 
     def _download_model(self):
-        """Download the Ovis model from S3 if needed"""
-        OVIS_MODEL_DIR_S3 = "VLMs/Ovis2_5-9B"
-        OVIS_MODEL_NAME = "Ovis2_5-9B"
+        """Download the Ovis model from Hugging Face Hub if needed."""
+        from huggingface_hub import snapshot_download
 
-        OVIS_MODEL_DIR = os.path.join(
-            os.path.expanduser("~/.cache/documentaimodels/VLMs"),
-            OVIS_MODEL_NAME,
-        )
-
-        if not is_model_downloaded(OVIS_MODEL_DIR):
-            download_model(OVIS_MODEL_DIR, OVIS_MODEL_DIR_S3)
-
-        return OVIS_MODEL_DIR
+        return snapshot_download(repo_id="AIDC-AI/Ovis2.5-9B")
 
     def _classify_figures(self, cropped_images: List[Image.Image]) -> List[tuple]:
         """
@@ -593,7 +578,7 @@ class OvisFigureOCRTask(BatchProcessor):
         timeout=30 * 60,
         cpu=2,
         memory=OVIS_MEMORY_IN_GB,
-        ephemeral_disk=2,
+        ephemeral_disk=40,
         gpu=GPU_MODELS,
         secrets=SECRETS,
         retries=Retries(max_retries=2),
@@ -619,8 +604,13 @@ class OvisFigureOCRTask(BatchProcessor):
             ParseResult with updated figure elements
         """
         if GPU_MODELS is None:
-            print("GPU_MODELS not set — falling back to DotsOCRCloudGPUTask (Modal)")
-            return DotsOCRCloudGPUTask().run.future(parse_result)
+            raise RequestException(
+                message=(
+                    "OvisFigureOCRTask requires GPU_MODELS to be configured on the worker. "
+                    "Set GPU_MODELS (e.g. 'A100-80GB:1') in the deployment env, or use "
+                    "ocr_model='dotsocr-cloud' (Modal-hosted) on Tensorlake Cloud."
+                )
+            )
 
         print("🔍 Starting Ovis figure OCR processing...")
 

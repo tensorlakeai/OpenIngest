@@ -8,7 +8,6 @@ import base64
 import json
 import os
 import re
-import shutil
 import time
 from typing import List, Optional, Tuple
 
@@ -19,8 +18,6 @@ from tensorlake_docai.models.intermediate_objects import FileData, ParseResult
 from tensorlake.applications import RequestError as RequestException
 
 KEY_PATH_PREFIX = "workflow-step-output"
-
-DEFAULT_MODEL_BUCKET_NAME_S3 = "documentai-models-dev"
 
 # OCR MODEL MAPPING
 # Maps the public `ocr_model` enum to internal service identifiers used by
@@ -204,6 +201,26 @@ def markdown_to_html_table(markdown: str) -> str:
         html_parts.append("</table>")
 
     return "".join(html_parts)
+
+
+_ONPREM_GPU_TRUTHY = {"1", "true", "yes", "on"}
+
+
+def _onprem_gpu_enabled() -> bool:
+    return os.environ.get("ONPREM_GPU_ENABLED", "").lower() in _ONPREM_GPU_TRUTHY
+
+
+def validate_ocr_model_availability(request: ParseRequest) -> None:
+    """Reject ocr_model choices that the current environment can't serve."""
+    if request.ocr_model == "dotsocr-local" and not _onprem_gpu_enabled():
+        raise RequestException(
+            message=(
+                "ocr_model='dotsocr-local' requires a Tensorlake worker with GPU "
+                "(set ONPREM_GPU_ENABLED=true on an on-prem deployment, or run "
+                "with --local on a CUDA-equipped host). On Tensorlake Cloud, use "
+                "ocr_model='dotsocr-cloud' (Modal-hosted) instead."
+            )
+        )
 
 
 def get_internal_ocr_service(ocr_model: str) -> str:
@@ -483,32 +500,6 @@ def create_classification_choice_and_prompt(
         }
 
     return json.dumps(schema), class_choices, classification_prompt
-
-
-def download_model(model_path: str, model_dir_s3: str):
-    """
-    Download the Document AI model from S3 to the specified local path.
-    If the model directory already exists, it will be removed before downloading.
-
-    Args:
-        model_path (str): The local path where the model should be downloaded.
-        model_dir_s3 (str): The S3 directory where the model is stored.
-    """
-    import s3fs
-
-    fs = s3fs.S3FileSystem()
-    model_bucket_name = os.getenv("DOCUMENT_AI_MODELS_BUCKET_NAME", DEFAULT_MODEL_BUCKET_NAME_S3)
-    print(f"Downloading model from {model_bucket_name}/{model_dir_s3} to {model_path}")
-    shutil.rmtree(model_path, ignore_errors=True)
-    fs.download(f"{model_bucket_name}/{model_dir_s3}", model_path, recursive=True)
-
-
-def is_model_downloaded(model_path: str) -> bool:
-    """Check if the model is already downloaded by looking for specific files."""
-    # Look for config.json which should be present in all HuggingFace models
-    print(f"Checking if model is downloaded: {model_path}")
-    config_path = os.path.join(model_path, "config.json")
-    return os.path.exists(config_path)
 
 
 # ========================

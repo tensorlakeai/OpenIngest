@@ -9,20 +9,29 @@ constraints (cost, latency, features, deployment model) and pass it via
 | `ocr_model` | Provider | Native PDF | Cell bboxes | Forms / KV | Barcodes | Custom prompt | Hardware |
 |-------------|----------|:---:|:---:|:---:|:---:|:---:|----------|
 | `dotsocr-cloud` *(default)* | DotsOCR | converts | ✅ | ✅ | ✅ | ✅ | Modal GPU (cloud) |
-| `dotsocr-local` | DotsOCR | converts | ✅ | ✅ | ✅ | ✅ | Tensorlake GPU (yours) |
+| `dotsocr-local` | DotsOCR | converts | ✅ | ✅ | ✅ | ✅ | Your CUDA host (on-prem / `--local`) |
 | `azure-di` | Azure Document Intelligence | ✅ | ✅ | ✅ | — | — | Azure cloud |
 | `textract` | AWS Textract | ✅ | ✅ | ✅ | — | — | AWS cloud |
 | `gemini` | Google Gemini VLM | ✅ | ✅ | partial | — | ✅ | Google cloud |
 
+`dotsocr-local` is only deployable when a GPU worker is available — i.e. an
+on-prem Tensorlake deployment with `ONPREM_GPU_ENABLED=true` and
+`GPU_MODELS` configured on the worker, or a local `--local` run on a
+CUDA-equipped host. On Tensorlake Cloud (which doesn't currently
+provision GPU workers for application functions), use `dotsocr-cloud`.
+Requests that ask for `dotsocr-local` on a cloud deployment are rejected
+upfront with a `RequestError` pointing at `dotsocr-cloud`.
+
 ## Picking a model
 
-- **Don't know yet?** Start with `dotsocr-cloud` (Dots.ocr on Modal) — fast,
+- **Don't know yet?** Start with `dotsocr-cloud` (Dots.mocr on Modal) — fast,
   accurate, and the default. Good for invoices, tables and most business
   documents.
 - **Need signatures or async S3 jobs?** `textract`.
 - **VLM-style semantic OCR?** `gemini` — slower but reads context.
-- **Custom prompts, barcodes, or you want to host the model?**
-  `dotsocr-cloud` (Modal GPU) or `dotsocr-local` (your GPU pool).
+- **Custom prompts or barcodes on Tensorlake Cloud?** `dotsocr-cloud` (Modal GPU).
+- **Running on-prem with your own GPUs?** `dotsocr-local` keeps inference
+  on hardware you control — no Modal hop.
 
 ## Required env vars
 

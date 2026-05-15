@@ -14,19 +14,33 @@ Open Ingest is also the reference implementation for ingestion projects using Te
 
 Given a PDF, image, DOCX, or Office file, the workflow:
 
-1. **Normalizes** the file (P7M → inner, DOC → DOCX, Office → PDF, etc.).
+1. **Normalizes** the file. MIME type is detected from content (via `python-magic`) with filename and `Content-Type` as fallbacks, then each format is routed through a dedicated path:
+
+   | Input | What happens | Tool | Downstream MIME |
+   |-------|--------------|------|-----------------|
+   | PDF | Passed through; page count via `pypdf` | — | `application/pdf` |
+   | JPG / PNG / single-page TIFF | Passed through as 1 page | — | `image/*` |
+   | Multi-page TIFF | Frame count via `PIL.Image.n_frames` | Pillow | `image/tiff` |
+   | DOCX | Parsed in-process to structured pages + bboxes; a preview PDF is rendered and returned as base64 | `docx_parsing` | `text/html` |
+   | DOC | Converted to DOCX, then routed to the DOCX path | LibreOffice (`soffice`) | `text/html` |
+   | XLSX / XLS / XLSM | Each sheet → HTML table → split on empty rows → Markdown; sheet name kept as `page_class` | `pandas` + `markdownify` | `text/table` |
+   | TXT / HTML / CSV / XML / MD | Decoded as UTF-8, with `chardet` fallback for other encodings (CSV preserved for structured extraction) | `chardet` | `text/plain` or `text/csv` |
+   | P7M (PKCS#7) | Inner payload extracted, MIME re-detected, then routed by the new type | `openssl cms` / `smime` / `pkcs7` | depends on inner content |
+   | Anything else LibreOffice can open (RTF, ODT, PPT, …) | Converted to PDF | LibreOffice (`soffice`) | `application/pdf` |
+
+   Quota and `pages_to_parse` validation runs after normalization, so out-of-range pages fail before any OCR or VLM cost is incurred.
 2. **Runs OCR** with the provider of your choice — five backends ship:
 
    | `ocr_model` | Provider | Best for |
    |-------------|----------|----------|
-   | `dotsocr-cloud` *(default)* | [DotsOCR](https://github.com/rednote-hilab/dots.ocr) on [Modal](https://modal.com) cloud GPU | Custom prompts, barcodes, our default |
-   | `dotsocr-local` | [DotsOCR](https://github.com/rednote-hilab/dots.ocr) on local GPU (Tensorlake) | Same model, your hardware |
+   | `dotsocr-cloud` *(default)* | [DotsOCR](https://github.com/rednote-hilab/dots.mocr) on [Modal](https://modal.com) cloud GPU | Complex documents, fast process, our default |
+   | `dotsocr-local` | [DotsOCR](https://github.com/rednote-hilab/dots.mocr) on local GPU (Tensorlake) | Same model, your hardware |
    | `azure-di` | [Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence) | Fast cloud OCR with cell-level table bboxes |
    | `textract` | [AWS Textract](https://aws.amazon.com/textract/) | Native PDF, signatures, async S3 jobs |
    | `gemini` | [Google Gemini](https://ai.google.dev/) VLM | VLM-powered semantic OCR |
 
 3. **Enriches** with VLM passes (optional): table summarization, figure
-   summarization, chart extraction, page classification, signature detection.
+   summarization, table merging for cross-page tables, chart extraction, page classification, signature detection.
 4. **Extracts structured data** against a JSON schema with citation tracking.
 5. **Returns** a single `ParsedDocument` (pages, fragments, tables, structured
    outputs, usage) — no DB, no webhooks.
@@ -54,7 +68,11 @@ export GEMINI_API_KEY=...      # cheapest OCR path — needs only this one key
 python examples/parse_pdf.py --file my.pdf --ocr-model gemini --local
 ```
 
+Results are written to debug/
+
 `TENSORLAKE_API_KEY` is **not** required for local runs.
+
+`--local` only changes where the workflow itself runs — it doesn't bypass external OCR backends. If you pick `dotsocr-cloud` or `dotsocr-local`, you still need a one-time `modal deploy` of `src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py` plus `MODAL_TOKEN_ID` / `MODAL_TOKEN_SECRET`. Other backends (`azure-di`, `textract`, `gemini`) need their own provider keys.
 
 ### Remote run
 
@@ -63,9 +81,17 @@ cp .env.example .env
 $EDITOR .env                   # add TENSORLAKE_API_KEY + provider keys you'll use
 set -a; source .env; set +a
 
+# One-time: deploy the Modal GPU apps you'll use.
+# See docs/running.md §2b for details.
+pip install modal
+modal deploy src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py   # dotsocr-cloud / dotsocr-local
+modal deploy src/tensorlake_docai/ocr/adaptive_threshold_stage.py        # only if you use detect_strikethrough=True
+
 tl deploy src/tensorlake_docai/workflow.py
 python examples/parse_pdf.py --file my.pdf --ocr-model dotsocr-cloud
 ```
+
+`tl deploy` and `modal deploy` are independent deploys — the Tensorlake bundle in `src/tensorlake_docai/workflow.py` orchestrates the pipeline, while the Modal apps host GPU-bound stages (DotsOCR, strikethrough detection). Re-deploy each only when its own files change.
 
 For structured extraction (works in both modes):
 
@@ -84,9 +110,9 @@ matrix, VLM/structured-extraction/page-classification examples, and the
 The pipeline is provider-agnostic — supply only the keys for the backends you
 plan to use. The `.env.example` file groups them by feature:
 
-- **[Tensorlake](https://tensorlake.ai)** (required): `TENSORLAKE_API_KEY`
-- **[DotsOCR](https://github.com/rednote-hilab/dots.ocr) on [Modal](https://modal.com)** (`dotsocr-cloud`): `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, `DOCUMENT_AI_MODELS_BUCKET_NAME`
-- **[Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence)** (`azure-di`): `AZURE_DI_ENDPOINT`, `AZURE_DI_KEY`
+- **[Tensorlake](https://tensorlake.ai)** (required if you want a deployed application): `TENSORLAKE_API_KEY`
+- **[DotsOCR](https://github.com/rednote-hilab/dots.mocr) on [Modal](https://modal.com)** (`dotsocr-cloud`): `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` — plus a one-time `modal deploy` of `src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py` (see [`docs/running.md`](docs/running.md) §2b). Model weights are pulled from Hugging Face Hub on first cold-start.
+- **[Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence)** (`azure-di`): `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`, `AZURE_DOCUMENT_INTELLIGENCE_KEY`
 - **[AWS Textract](https://aws.amazon.com/textract/)** (`textract`): `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME`
 - **[Google Gemini](https://ai.google.dev/) VLM** (`gemini`): `GEMINI_API_KEY`
 - **VLM enrichment / structured extraction**: any of `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`
@@ -104,16 +130,17 @@ document-ai/
 ├── src/tensorlake_docai/
 │   ├── workflow.py              # `tl deploy` entrypoint (imports all tasks)
 │   ├── pipeline/                # file_converter, routing, output_formatter, api
-│   ├── ocr/                     # azure, textract, gemini, dotsocr_*, figure_ocr
+│   ├── ocr/                     # azure, textract, gemini, dots_ocr_*, figure_ocr
 │   ├── vlm/                     # cloud + on-premise summarization
 │   ├── extraction/              # structured extraction + chunking + schemas
 │   ├── tables/                  # cross-page merging, cell grounding, correction
+│   ├── preprocess/              # pre-OCR page-image cleanup (strikethrough removal)
 │   ├── postprocess/             # header correction, formatter, output cleaner
 │   ├── models/                  # ParseResult, PageLayout, etc.
 │   ├── providers/               # LLM client wrappers
 │   ├── prompts/                 # prompt templates
 │   └── modal_runtimes/          # Modal container definitions for on-prem OCR
-├── docs/                        # pipeline.md, models.md, deployment.md
+├── docs/                        # pipeline.md, models.md, running.md, deployment.md
 ├── pyproject.toml
 └── .env.example
 ```
@@ -135,7 +162,7 @@ document-ai/
 This pipeline stands on the shoulders of several open-source models and
 libraries. Credit and thanks to:
 
-- **[DotsOCR](https://github.com/rednote-hilab/dots.ocr)** (rednote-hilab) —
+- **[DotsOCR](https://github.com/rednote-hilab/dots.mocr)** (rednote-hilab) —
   the layout + OCR model behind `dotsocr-cloud` and `dotsocr-local`. A small
   amount of preprocessing and output-cleaning code is adapted from the
   upstream repo (see SPDX headers in `src/tensorlake_docai/ocr/` and

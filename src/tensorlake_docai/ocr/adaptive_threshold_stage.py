@@ -7,6 +7,8 @@ import os
 
 import modal
 
+from tensorlake_docai.ocr.utils import STRIKETHROUGH_APP_NAME, modal_environment_name
+
 # Set PyTorch CUDA memory allocation configuration
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
@@ -742,6 +744,24 @@ def process_strikethrough_and_char_detection(page_images, model, image_processor
     return strike_results
 
 
+from tensorlake_docai.preprocess.strikethrough import (
+    STRIKETHROUGH_DETECTOR_HF_REPO,
+    STRIKETHROUGH_DETECTOR_REVISION,
+)
+
+
+def _prefetch_strikethrough_model():
+    """Bake the strikethrough detector weights into the Modal image."""
+    from transformers import AutoImageProcessor, AutoModelForObjectDetection
+
+    AutoImageProcessor.from_pretrained(
+        STRIKETHROUGH_DETECTOR_HF_REPO, revision=STRIKETHROUGH_DETECTOR_REVISION
+    )
+    AutoModelForObjectDetection.from_pretrained(
+        STRIKETHROUGH_DETECTOR_HF_REPO, revision=STRIKETHROUGH_DETECTOR_REVISION
+    )
+
+
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .pip_install("torch")
@@ -749,15 +769,14 @@ image = (
     .pip_install("numpy")
     .pip_install("transformers")
     .pip_install("torchvision")
+    .run_function(_prefetch_strikethrough_model)
 )
-app = modal.App("adaptive-threshold-stage")
-vol = modal.Volume.from_name("strike-through-model")
+app = modal.App(STRIKETHROUGH_APP_NAME)
 
 
 @app.cls(
     image=image,
     gpu="A100-40GB",
-    volumes={"/strike_through_model": vol},
     timeout=30 * 60,
     memory=16384,  # 16 GB in MiB (16 * 1024)
 )
@@ -772,24 +791,25 @@ class StrikethroughDetection:
     @modal.enter()
     def load_model(self):
         """Load the strikethrough detection model once when the container starts."""
-        import os
         from transformers import AutoImageProcessor, AutoModelForObjectDetection
 
         print(
             " Loading strikethrough detection model in Modal container (one-time initialization)..."
         )
 
-        self.model_dir = "/strike_through_model/4_29"
-        print(f"Available model files: {os.listdir(self.model_dir)}")
-
         try:
-            # Load processor and model (this is the expensive operation we want to cache)
-            print(f"Initializing strikethrough model from: {self.model_dir}")
+            print(
+                f"Initializing strikethrough model from HF repo: {STRIKETHROUGH_DETECTOR_HF_REPO}@{STRIKETHROUGH_DETECTOR_REVISION}"
+            )
             self._STRIKE_PROCESSOR = AutoImageProcessor.from_pretrained(
-                self.model_dir, local_files_only=True
+                STRIKETHROUGH_DETECTOR_HF_REPO,
+                revision=STRIKETHROUGH_DETECTOR_REVISION,
             )
             self._STRIKE_MODEL = (
-                AutoModelForObjectDetection.from_pretrained(self.model_dir, local_files_only=True)
+                AutoModelForObjectDetection.from_pretrained(
+                    STRIKETHROUGH_DETECTOR_HF_REPO,
+                    revision=STRIKETHROUGH_DETECTOR_REVISION,
+                )
                 .to("cuda")
                 .eval()
             )
@@ -821,15 +841,12 @@ class StrikethroughDetection:
 
 
 def call_adaptive_threshold_stage(page_images):
-    import os
-
-    print(f"MODAL_TOKEN: {os.environ.get('MODAL_TOKEN_ID')}")
-    print(f"MODAL_TOKEN_SECRET: {os.environ.get('MODAL_TOKEN_SECRET')}")
-
     with modal.enable_output():
         # Use Modal's class lookup to get the hydrated class
         strikethrough_cls = modal.Cls.from_name(
-            "adaptive-threshold-stage", "StrikethroughDetection", environment_name="dev"
+            STRIKETHROUGH_APP_NAME,
+            "StrikethroughDetection",
+            environment_name=modal_environment_name(),
         )
 
         # Modal will automatically reuse containers and cached models

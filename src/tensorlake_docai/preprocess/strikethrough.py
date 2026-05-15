@@ -5,15 +5,11 @@ from typing import OrderedDict as TypingOrderedDict, Dict, Any, List, Tuple, Opt
 from collections import OrderedDict
 
 from tensorlake.applications import RequestError as RequestException
-from tensorlake_docai.pipeline.routing import is_model_downloaded, download_model
 
-# Model locations
-STRIKETHROUGH_DETECTOR_MODEL_NAME = "04_29"
-STRIKETHROUGH_DETECTOR_MODEL_DIR_S3 = f"strikethrough_detection/{STRIKETHROUGH_DETECTOR_MODEL_NAME}"
-STRIKETHROUGH_DETECTOR_MODEL_PATH = os.path.join(
-    os.path.expanduser("~/.cache/documentaimodels/strikethrough_detection"),
-    STRIKETHROUGH_DETECTOR_MODEL_NAME,
-)
+# HF Hub repo for the strikethrough detector. Weights are downloaded by
+# `transformers` on first use and cached under `~/.cache/huggingface/hub/`.
+STRIKETHROUGH_DETECTOR_HF_REPO = "tensorlake/strikethrough-detector"
+STRIKETHROUGH_DETECTOR_REVISION = "main"
 
 
 _STRIKE_MODEL = None
@@ -38,34 +34,22 @@ def _configure_cpu_runtime() -> None:
         print(f"CPU runtime tuning skipped: {e}")
 
 
-def _ensure_model_on_disk() -> None:
-    try:
-        if not is_model_downloaded(STRIKETHROUGH_DETECTOR_MODEL_PATH):
-            download_model(STRIKETHROUGH_DETECTOR_MODEL_PATH, STRIKETHROUGH_DETECTOR_MODEL_DIR_S3)
-    except Exception as e:
-        print(f"Strikethrough model download failed: {e}")
-        raise RequestException(
-            message="Strikethrough model download failed. Please contact TensorLake support with the trace ID of the job."
-        )
-
-
 def _get_model_and_processor():
     global _STRIKE_MODEL, _STRIKE_PROCESSOR
     if _STRIKE_MODEL is not None and _STRIKE_PROCESSOR is not None:
         return _STRIKE_MODEL, _STRIKE_PROCESSOR
 
-    _ensure_model_on_disk()
     _configure_cpu_runtime()
 
     try:
         from transformers import AutoImageProcessor, AutoModelForObjectDetection
 
         _STRIKE_PROCESSOR = AutoImageProcessor.from_pretrained(
-            STRIKETHROUGH_DETECTOR_MODEL_PATH, local_files_only=True
+            STRIKETHROUGH_DETECTOR_HF_REPO, revision=STRIKETHROUGH_DETECTOR_REVISION
         )
         _STRIKE_MODEL = (
             AutoModelForObjectDetection.from_pretrained(
-                STRIKETHROUGH_DETECTOR_MODEL_PATH, local_files_only=True
+                STRIKETHROUGH_DETECTOR_HF_REPO, revision=STRIKETHROUGH_DETECTOR_REVISION
             )
             .to("cpu")
             .eval()

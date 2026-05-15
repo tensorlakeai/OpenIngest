@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """
-Image preprocessing utilities to match dots.ocr demo behavior.
+Image preprocessing utilities to match dots.mocr demo behavior.
 This replicates the exact preprocessing pipeline used in the live demo.
 """
 
@@ -12,7 +12,7 @@ from typing import Tuple
 
 def to_rgb(image: Image.Image) -> Image.Image:
     """
-    Match dots.ocr RGBA handling: composite onto a white background before converting to RGB.
+    Match dots.mocr RGBA handling: composite onto a white background before converting to RGB.
     This avoids dark/black backgrounds when converting transparent PNGs.
     """
     if image.mode == "RGBA":
@@ -81,7 +81,7 @@ def fitz_doc_to_image(page, target_dpi: int = 200) -> "Image.Image":
 
     if (
         pm.width > 4500 or pm.height > 4500
-    ):  # This is slighly different from dots.ocr demo, which uses 4500.# TODO needs tuning
+    ):  # This is slighly different from dots.mocr demo, which uses 4500.# TODO needs tuning
         mat = fitz.Matrix(72 / 72, 72 / 72)  # use fitz default dpi # TODO needs tuning
         pm = page.get_pixmap(matrix=mat, alpha=False)
 
@@ -92,7 +92,7 @@ def fitz_doc_to_image(page, target_dpi: int = 200) -> "Image.Image":
 def get_image_by_fitz_doc(image: Image.Image, target_dpi: int = 200) -> Image.Image:
     """
     Get image through fitz, to get target dpi image, mainly for higher image quality.
-    This replicates the DPI preprocessing from dots.ocr demo.
+    This replicates the DPI preprocessing from dots.mocr demo.
     """
     import fitz
 
@@ -122,7 +122,7 @@ def preprocess_image_for_dotsocr(
     enable_dpi_preprocessing: bool = True,
 ) -> Image.Image:
     """
-    Complete preprocessing pipeline to match dots.ocr demo behavior.
+    Complete preprocessing pipeline to match dots.mocr demo behavior.
 
     Args:
         image: Input PIL Image
@@ -147,7 +147,7 @@ def preprocess_image_for_dotsocr(
     input_height, input_width = smart_resize(
         processed_image.height,
         processed_image.width,
-        factor=28,  # IMAGE_FACTOR from dots.ocr
+        factor=28,  # IMAGE_FACTOR from dots.mocr
         min_pixels=min_pixels,
         max_pixels=max_pixels,
     )

@@ -27,10 +27,10 @@ def get_gemini_async_client_and_model(
     api_key: Optional[str] = None, model_name: str = "gemini-3.1-flash-lite-preview"
 ):
     """
-    Return (async Gemini client (.aio), model_name) for either proxy or direct mode.
+    Return (async Gemini client (.aio), model_name).
 
     Args:
-        api_key: Optional API key for direct mode. If None, uses "GEMINI_API_KEY" from env.
+        api_key: Optional API key. If None, uses "GEMINI_API_KEY" from env.
         model_name: Model name to use. Defaults to "gemini-3.1-flash-lite-preview".
 
     Returns:
@@ -39,19 +39,11 @@ def get_gemini_async_client_and_model(
     from google import genai
     from google.genai import types
 
-    use_proxy = os.environ.get("USE_GEMINI_PROXY", "false").lower() == "true"
-    if use_proxy:
-        client = genai.Client(
-            api_key=os.getenv("LLM_GW_API_KEY"),
-            http_options=types.HttpOptions(base_url=os.getenv("LLM_GW_BASE_URL")),
-        )
-        model_name = os.getenv("LLM_GW_MODEL_NAME", "vertex_ai/gemini-3-flash")
-    else:
-        key = api_key or os.environ.get("GEMINI_API_KEY")
-        client = genai.Client(
-            api_key=key,
-            http_options=types.HttpOptions(api_version="v1alpha"),
-        )
+    key = api_key or os.environ.get("GEMINI_API_KEY")
+    client = genai.Client(
+        api_key=key,
+        http_options=types.HttpOptions(api_version="v1alpha"),
+    )
     return client.aio, model_name
 
 
