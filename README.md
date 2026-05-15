@@ -113,7 +113,7 @@ The pipeline is provider-agnostic — supply only the keys for the backends you
 plan to use. The `.env.example` file groups them by feature:
 
 - **[Tensorlake](https://tensorlake.ai)** (required if you want a deployed application): `TENSORLAKE_API_KEY`
-- **[DotsOCR](https://github.com/rednote-hilab/dots.mocr) on [Modal](https://modal.com)** (`dotsocr-cloud`): `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` — plus a one-time `modal deploy` of `src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py` (see [`docs/running.md`](docs/running.md) §2b). Model weights are pulled from Hugging Face Hub on first cold-start.
+- **[DotsOCR](https://github.com/rednote-hilab/dots.mocr) on [Modal](https://modal.com)** (`dotsocr-cloud`): `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` — plus a one-time `modal deploy` of `src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py` (see [`docs/running.md`](docs/running.md) §2b). Model weights are baked into the Modal image at deploy time (~25 GB from Hugging Face Hub on the first deploy; cached image layer on subsequent deploys).
 - **[Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence)** (`azure-di`): `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`, `AZURE_DOCUMENT_INTELLIGENCE_KEY`
 - **[AWS Textract](https://aws.amazon.com/textract/)** (`textract`): `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME`
 - **[Google Gemini](https://ai.google.dev/) VLM** (`gemini`): `GEMINI_API_KEY`

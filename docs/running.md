@@ -98,7 +98,9 @@ modal deploy src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py
 
 The Modal app registers under the name `dots_ocr_app` (`src/tensorlake_docai/ocr/utils.py`). Override with `DOTS_OCR_APP_NAME` if you need a different name. Re-run `modal deploy` only when the source file changes.
 
-**Model weights.** Both [rednote-hilab/dots.mocr](https://huggingface.co/rednote-hilab/dots.mocr) (layout/OCR) and [AIDC-AI/Ovis2.5-9B](https://huggingface.co/AIDC-AI/Ovis2.5-9B) (figure OCR) are baked into the Modal image at `modal deploy` time via `image.run_function(_bake_model_weights)`. The first `modal deploy` is slow (downloads ~25 GB from HF Hub once), but cold starts after that are fast — weights are already on the container filesystem. No external buckets, S3 credentials, or pre-seeded Modal Volumes required. Re-bake by re-running `modal deploy` whenever you want a fresher revision from HF.
+**Model weights.** Both [rednote-hilab/dots.mocr](https://huggingface.co/rednote-hilab/dots.mocr) (layout/OCR) and [AIDC-AI/Ovis2.5-9B](https://huggingface.co/AIDC-AI/Ovis2.5-9B) (figure OCR) are baked into the Modal image at `modal deploy` time via `image.run_function(_bake_model_weights)`. The first `modal deploy` is slow (downloads ~25 GB from HF Hub once); subsequent re-deploys reuse the cached image layer. No external buckets, S3 credentials, or pre-seeded Modal Volumes required. Re-bake by re-running `modal deploy` whenever you want a fresher revision from HF.
+
+**Cold starts.** Both `DotsOCRInference` and `OvisInference` ship with `min_containers=0`, so containers scale fully to zero when idle. The first request after an idle period pays ~60–90s while a fresh H100 container boots and vLLM loads weights from disk into GPU VRAM; subsequent requests within `scaledown_window=120s` reuse the warm container. If you want to avoid the cold-start hit (at the cost of one H100 sitting warm 24/7), bump `min_containers=1` on the relevant `@app.cls(...)` decorator in `src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py` and re-deploy.
 
 ### Strikethrough detector app (default name `strikethrough_detector`)
 
