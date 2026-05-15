@@ -9,15 +9,8 @@ from tensorlake_docai.models.layout_objects import PageLayout, PageLayoutElement
 from tensorlake_docai.pipeline.simple_page_creator import SimplePageCreator
 from tensorlake.applications import function, Retries, cls, RequestContext
 from tensorlake.applications import RequestError as RequestException
-from tensorlake_docai.pipeline.output_formatter import format_final_output
-from tensorlake_docai.vlm.cloud import VLMExtractionTask
-from tensorlake_docai.extraction.structured_extraction_functions import StructuredExtraction
-from tensorlake_docai.tables.table_merging import TableMerging
 from tensorlake_docai.pipeline.routing import (
-    ocr_should_go_to_output_formatter,
-    ocr_should_go_to_structured_extraction,
-    ocr_should_go_to_vlm_extraction,
-    should_route_to_table_merging,
+    route_after_ocr,
     FILE_TYPE_MAPPING,
     pil_image_to_base64,
 )
@@ -27,8 +20,6 @@ from tensorlake_docai.providers.error_utils import extract_provider_error_messag
 SECRETS = [
     "AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT",
     "AZURE_DOCUMENT_INTELLIGENCE_KEY",
-    "MODAL_TOKEN_ID",
-    "MODAL_TOKEN_SECRET",
     "OPENAI_API_KEY",
     "USE_AZURE_OPENAI",
     "AZURE_OPENAI_ENDPOINT",
@@ -156,21 +147,7 @@ class FullPageAzureTask:
             except Exception as e:
                 print(f"[FAT] Header correction skipped: {e}")
 
-        if should_route_to_table_merging(parse_result.request, parse_result):
-            print("[FAT] FULL_PAGE_AZURE → TableMerging")
-            return TableMerging().run.future(parse_result)
-        elif ocr_should_go_to_output_formatter(parse_result.request):
-            print("[FAT] FULL_PAGE_AZURE → OutputFormatter")
-            return format_final_output(parse_result)
-        elif ocr_should_go_to_structured_extraction(parse_result.request, parse_result):
-            print("[FAT] FULL_PAGE_AZURE → StructuredExtraction")
-            return StructuredExtraction().run.future(parse_result)
-        elif ocr_should_go_to_vlm_extraction(parse_result.request, parse_result):
-            print("[FAT] FULL_PAGE_AZURE → VLMExtractionTask")
-            return VLMExtractionTask().run.future(parse_result)
-        else:
-            print("[FAT] FULL_PAGE_AZURE → OutputFormatter")
-            return format_final_output(parse_result)
+        return route_after_ocr(parse_result, log_prefix="FULL_PAGE_AZURE")
 
     def _prepare_document(
         self, parse_result: ParseResult

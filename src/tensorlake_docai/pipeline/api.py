@@ -360,8 +360,8 @@ class ParseRequest(BaseModel):
     table_parsing_strategy: Optional[Literal["tsr", "vlm"]] = "vlm"
     table_output_mode: Optional[Literal["html", "json", "markdown"]] = "markdown"
     ocr_model: Optional[
-        Literal["dotsocr-cloud", "dotsocr-local", "azure-di", "textract", "gemini"]
-    ] = "dotsocr-cloud"
+        Literal["dotsocr-local", "azure-di", "textract", "gemini"]
+    ] = "azure-di"
     structured_extraction: Optional[StructuredExtractionRequest] = (
         None  # For backward compatibility
     )

@@ -13,18 +13,9 @@ from tensorlake_docai.models.layout_objects import PageLayoutElement, PageLayout
 from tensorlake.applications import Retries, cls, function
 from tensorlake.applications import RequestError as RequestException
 
-from tensorlake_docai.pipeline.output_formatter import format_final_output
-from tensorlake_docai.vlm.cloud import VLMExtractionTask
-from tensorlake_docai.extraction.structured_extraction_functions import StructuredExtraction
-from tensorlake_docai.tables.table_merging import TableMerging
 from tensorlake_docai.postprocess.header_correction import correct_document_headers
 
-from tensorlake_docai.pipeline.routing import (
-    ocr_should_go_to_output_formatter,
-    ocr_should_go_to_structured_extraction,
-    ocr_should_go_to_vlm_extraction,
-    should_route_to_table_merging,
-)
+from tensorlake_docai.pipeline.routing import route_after_ocr
 from tensorlake_docai.pipeline.simple_page_creator import SimplePageCreator
 from tensorlake_docai.extraction.form_extraction_utils import convert_form_json_to_markdown
 
@@ -211,7 +202,7 @@ class FullPageGeminiTask:  # type: ignore
                 print(f"[FGT] Header correction skipped: {e}")
 
         print(f"FullPageGeminiTask completed in {time.time() - start_time:.2f} seconds")
-        return self._route_to_next_task(parse_result)
+        return route_after_ocr(parse_result, log_prefix=f"FULL_PAGE_{PROVIDER_NAME}")
 
     async def _run_async(self, parse_result: ParseResult) -> None:
         """Async processing helper."""
@@ -654,21 +645,3 @@ class FullPageGeminiTask:  # type: ignore
 
         return "\n".join(markdown_lines)
 
-    def _route_to_next_task(self, parse_result: ParseResult) -> ParseResult:
-        """Determine next task based on request settings."""
-        provider_name = PROVIDER_NAME
-        if should_route_to_table_merging(parse_result.request, parse_result):
-            print(f"🔀 FULL_PAGE_{provider_name} → TableMerging")
-            return TableMerging().run.future(parse_result)
-        elif ocr_should_go_to_output_formatter(parse_result.request):
-            print(f"🔀 FULL_PAGE_{provider_name} → OutputFormatter")
-            return format_final_output(parse_result)
-        elif ocr_should_go_to_structured_extraction(parse_result.request, parse_result):
-            print(f"🔀 FULL_PAGE_{provider_name} → StructuredExtraction")
-            return StructuredExtraction().run.future(parse_result)
-        elif ocr_should_go_to_vlm_extraction(parse_result.request, parse_result):
-            print(f"🔀 FULL_PAGE_{provider_name} → VLMExtractionTask")
-            return VLMExtractionTask().run.future(parse_result)
-        else:
-            print(f"🔀 FULL_PAGE_{provider_name} → OutputFormatter")
-            return format_final_output(parse_result)

@@ -29,13 +29,12 @@ Given a PDF, image, DOCX, or Office file, the workflow:
    | Anything else LibreOffice can open (RTF, ODT, PPT, …) | Converted to PDF | LibreOffice (`soffice`) | `application/pdf` |
 
    Quota and `pages_to_parse` validation runs after normalization, so out-of-range pages fail before any OCR or VLM cost is incurred.
-2. **Runs OCR** with the provider of your choice — five backends ship:
+2. **Runs OCR** with the provider of your choice — four backends ship:
 
    | `ocr_model` | Provider | Best for |
    |-------------|----------|----------|
-   | `dotsocr-cloud` *(default)* | [DotsOCR](https://github.com/rednote-hilab/dots.mocr) on [Modal](https://modal.com) cloud GPU | Complex documents, fast process, our default |
-   | `dotsocr-local` | [DotsOCR](https://github.com/rednote-hilab/dots.mocr) on local GPU (Tensorlake) | Same model, your hardware |
-   | `azure-di` | [Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence) | Fast cloud OCR with cell-level table bboxes |
+   | `dotsocr-local` | [DotsOCR](https://github.com/rednote-hilab/dots.mocr) on a Tensorlake GPU worker | Complex documents on hardware you control; ships with our serving optimizations (vLLM, two-stage Ovis figure OCR, masked-region retries) |
+   | `azure-di` *(default)* | [Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence) | Fast cloud OCR with cell-level table bboxes |
    | `textract` | [AWS Textract](https://aws.amazon.com/textract/) | Native PDF, signatures, async S3 jobs |
    | `gemini` | [Google Gemini](https://ai.google.dev/) VLM | VLM-powered semantic OCR |
 
@@ -127,7 +126,7 @@ Add `--draw-bboxes` to also write `debug/bbox_page_N.png` per page, with fragmen
 
 `TENSORLAKE_API_KEY` is **not** required for local runs.
 
-`--local` only changes where the workflow itself runs — it doesn't bypass external OCR backends. If you pick `dotsocr-cloud` or `dotsocr-local`, you still need a one-time `modal deploy` of `src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py` plus `MODAL_TOKEN_ID` / `MODAL_TOKEN_SECRET`. Other backends (`azure-di`, `textract`, `gemini`) need their own provider keys.
+`--local` only changes where the workflow itself runs — it doesn't bypass external OCR backends. Each backend needs its own provider keys (`azure-di`, `textract`, `gemini`); `dotsocr-local` needs a CUDA-equipped host with `LOCAL_GPU_ENABLED=true` and `GPU_MODELS` set.
 
 ### Remote run
 
@@ -136,16 +135,11 @@ cp .env.example .env
 $EDITOR .env                   # add TENSORLAKE_API_KEY + provider keys you'll use
 set -a; source .env; set +a
 
-# One-time: deploy the Modal GPU apps you'll use.
-# See docs/running.md §2b for details.
-pip install modal
-modal deploy src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py   # dotsocr-cloud / dotsocr-local
-
 tl deploy src/tensorlake_docai/workflow.py
-python examples/parse_pdf.py --file my.pdf --ocr-model dotsocr-cloud
+python examples/parse_pdf.py --file my.pdf --ocr-model azure-di
 ```
 
-`tl deploy` and `modal deploy` are independent deploys — the Tensorlake bundle in `src/tensorlake_docai/workflow.py` orchestrates the pipeline, while the Modal app hosts the GPU-bound DotsOCR stage. Re-deploy each only when its own files change.
+`tl deploy` packages every `@function()` in `src/tensorlake_docai/workflow.py` and ships it to Tensorlake's GPU/CPU pool — re-deploy when those source files change.
 
 For structured extraction (works in both modes):
 
@@ -165,7 +159,7 @@ The pipeline is provider-agnostic — supply only the keys for the backends you
 plan to use. The `.env.example` file groups them by feature:
 
 - **[Tensorlake](https://tensorlake.ai)** (required if you want a deployed application): `TENSORLAKE_API_KEY`
-- **[DotsOCR](https://github.com/rednote-hilab/dots.mocr) on [Modal](https://modal.com)** (`dotsocr-cloud`): `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` — plus a one-time `modal deploy` of `src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py` (see [`docs/running.md`](docs/running.md) §2b). Model weights are baked into the Modal image at deploy time (~25 GB from Hugging Face Hub on the first deploy; cached image layer on subsequent deploys).
+- **[DotsOCR](https://github.com/rednote-hilab/dots.mocr) on a Tensorlake GPU worker** (`dotsocr-local`): no provider keys — set `LOCAL_GPU_ENABLED=true` and `GPU_MODELS=<pool>` (e.g. `A100-80GB:1`) on the worker. Weights (`rednote-hilab/dots.mocr` and `AIDC-AI/Ovis2.5-9B`) are pulled from Hugging Face Hub on first cold-start.
 - **[Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence)** (`azure-di`): `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`, `AZURE_DOCUMENT_INTELLIGENCE_KEY`
 - **[AWS Textract](https://aws.amazon.com/textract/)** (`textract`): `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME`
 - **[Google Gemini](https://ai.google.dev/) VLM** (`gemini`): `GEMINI_API_KEY`
@@ -191,8 +185,7 @@ document-ai/
 │   ├── postprocess/             # header correction, formatter, output cleaner
 │   ├── models/                  # ParseResult, PageLayout, etc.
 │   ├── providers/               # LLM client wrappers
-│   ├── prompts/                 # prompt templates
-│   └── modal_runtimes/          # Modal container definitions for on-prem OCR
+│   └── prompts/                 # prompt templates
 ├── docs/                        # pipeline.md, models.md, running.md, deployment.md
 ├── pyproject.toml
 └── .env.example
@@ -216,9 +209,9 @@ This pipeline stands on the shoulders of several open-source models and
 libraries. Credit and thanks to:
 
 - **[DotsOCR](https://github.com/rednote-hilab/dots.mocr)** (rednote-hilab) —
-  the layout + OCR model behind `dotsocr-cloud` and `dotsocr-local`. A small
-  amount of preprocessing and output-cleaning code is adapted from the
-  upstream repo (see SPDX headers in `src/tensorlake_docai/ocr/` and
+  the layout + OCR model behind `dotsocr-local`. A small amount of
+  preprocessing and output-cleaning code is adapted from the upstream repo
+  (see SPDX headers in `src/tensorlake_docai/ocr/` and
   `src/tensorlake_docai/postprocess/output_cleaner.py`).
 - **[Ovis2.5-9B](https://huggingface.co/AIDC-AI/Ovis2.5-9B)** (AIDC-AI) —
   the VLM used for figure OCR classification and extraction when
@@ -228,6 +221,6 @@ libraries. Credit and thanks to:
 - **[jdeskew](https://github.com/phamquiluan/jdeskew)** — skew-correction
   used during page preprocessing.
 
-The commercial OCR/VLM providers above (Azure, AWS, Google, Modal) are
-accessed via their public APIs using your own keys; no provider code is
-redistributed in this repo.
+The commercial OCR/VLM providers above (Azure, AWS, Google) are accessed via
+their public APIs using your own keys; no provider code is redistributed in
+this repo.

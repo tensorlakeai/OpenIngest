@@ -48,24 +48,6 @@ vlm_extraction_image = (
     .run("pip cache purge")
 )
 
-# Lightweight image for Modal-only OCR task (no GPU dependencies)
-ocr_modal_lightweight_image = (
-    Image(base_image="python:3.12-slim", name="documentai/ocr-modal-lightweight")
-    .env("DEBIAN_FRONTEND", "noninteractive")
-    .run("apt-get update && apt-get install -y libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/*")
-    .run("python -m pip install --upgrade pip wheel setuptools")
-    .run("pip install boto3 requests modal")
-    .run(f"pip install '{PYDANTIC_PIN}'")  # pin after modal to ensure consistent version
-    .run("pip install markdownify")
-    .run("pip install pillow numpy")
-    .run("pip install pypdf psutil cryptography==46.0.5")
-    .run("pip install opencv-python-headless")  # Headless OpenCV for jdeskew
-    .run("pip install jdeskew==0.3.0 --no-deps")
-    .run("pip install pymupdf")  # image preprocessing
-    .run("pip install openai")
-    .run("pip cache purge")
-)
-
 # CUDA-enabled image for GPU OCR task with full dependencies
 # Uses vllm/vllm-openai as base so vllm is pre-installed; no need to pip install it.
 ocr_gpu_cuda_image = (
@@ -98,8 +80,8 @@ file_convertion_image = (
     )
     .run("python -m pip install --upgrade pip wheel setuptools")
     .run("pip install python-magic==0.4.27 markdownify")
-    .run("pip install requests boto3 modal google-genai==1.51.0")
-    .run(f"pip install '{PYDANTIC_PIN}'")  # pin after modal to ensure consistent version
+    .run("pip install requests boto3 google-genai==1.51.0")
+    .run(f"pip install '{PYDANTIC_PIN}'")
     .run("pip install lxml==6.0.2 beautifulsoup4 cryptography==46.0.5 python-docx chardet")
     .run("pip install pillow pandas openpyxl xlrd PyMuPDF pypdf pdf2image")
     .run("pip cache purge")

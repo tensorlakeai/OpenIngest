@@ -130,9 +130,9 @@ def main() -> None:
     core.add_argument("--file", required=True, help="Local path, s3:// URL, or https:// URL")
     core.add_argument(
         "--ocr-model",
-        default="dotsocr-cloud",
-        choices=["dotsocr-cloud", "dotsocr-local", "azure-di", "textract", "gemini"],
-        help="OCR backend (see docs/models.md). Default: dotsocr-cloud.",
+        default="azure-di",
+        choices=["dotsocr-local", "azure-di", "textract", "gemini"],
+        help="OCR backend (see docs/models.md). Default: azure-di.",
     )
     core.add_argument("--pages", type=int, nargs="*", help="Pages to parse (1-indexed)")
     core.add_argument(

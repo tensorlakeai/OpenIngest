@@ -19,17 +19,6 @@ from tensorlake.applications import RequestError as RequestException
 
 KEY_PATH_PREFIX = "workflow-step-output"
 
-# OCR MODEL MAPPING
-# Maps the public `ocr_model` enum to internal service identifiers used by
-# the routing predicates below.
-OCR_MODEL_MAPPING = {
-    "dotsocr-cloud": "on-premise",
-    "dotsocr-local": "on-premise-gpu",
-    "azure-di": "azure",
-    "textract": "textract",
-    "gemini": "gemini",
-}
-
 # File type mapping - shared with file_convertor.py
 FILE_TYPE_MAPPING = {
     "application/pdf": "pdf",
@@ -217,33 +206,10 @@ def validate_ocr_model_availability(request: ParseRequest) -> None:
             message=(
                 "ocr_model='dotsocr-local' requires a Tensorlake worker with GPU "
                 "(set LOCAL_GPU_ENABLED=true on a host with a local GPU, or run "
-                "with --local on a CUDA-equipped host). On Tensorlake Cloud, use "
-                "ocr_model='dotsocr-cloud' (Modal-hosted) instead."
+                "with --local on a CUDA-equipped host). Otherwise pick a cloud "
+                "OCR backend: 'azure-di', 'textract', or 'gemini'."
             )
         )
-
-
-def get_internal_ocr_service(ocr_model: str) -> str:
-    """
-    Convert customer-facing OCR model name to internal service name.
-
-    Args:
-        ocr_model: Public model name (dotsocr-cloud, dotsocr-local, azure-di,
-            textract, gemini)
-
-    Returns:
-        str: Internal service name (on-premise, on-premise-gpu, azure,
-            textract, gemini)
-
-    Raises:
-        ValueError: If ocr_model is not recognized
-    """
-    if ocr_model not in OCR_MODEL_MAPPING:
-        raise ValueError(
-            f"Unknown OCR model: {ocr_model}. Available models: {list(OCR_MODEL_MAPPING.keys())}"
-        )
-
-    return OCR_MODEL_MAPPING[ocr_model]
 
 
 def validate_pdf_pages(pdf_file_path: str, requested_pages: Optional[List[int]] = None) -> int:
@@ -540,54 +506,11 @@ def file_convertor_should_go_to_structured_extraction(request) -> bool:
     return request.mime_type.startswith("text/") and has_structured_extraction and not has_vlm_tasks
 
 
-def file_convertor_should_go_to_full_page_azure(request) -> bool:
-    """Default: non-text files that need OCR"""
+def file_convertor_should_go_to_ocr(request) -> bool:
+    """Non-text file that needs OCR. The actual backend is selected from the
+    :data:`tensorlake_docai.ocr.OCR_BACKENDS` registry using
+    ``request.ocr_model``."""
     return not request.mime_type.startswith("text/") and not should_skip_ocr(request)
-
-
-def file_convertor_should_go_to_full_page_textract(request) -> bool:
-    """Route to Textract when ocr_model maps to 'textract' and file needs OCR"""
-    ocr_model = getattr(request, "ocr_model", "azure-di")
-    internal_service = get_internal_ocr_service(ocr_model)
-
-    return (
-        not request.mime_type.startswith("text/")
-        and not should_skip_ocr(request)
-        and internal_service == "textract"
-    )
-
-
-def file_convertor_should_go_to_full_page_gemini(request) -> bool:
-    """Route to Gemini when ocr_model maps to 'gemini' and file needs OCR"""
-    ocr_model = getattr(request, "ocr_model", "azure-di")
-    internal_service = get_internal_ocr_service(ocr_model)
-    return (
-        not request.mime_type.startswith("text/")
-        and not should_skip_ocr(request)
-        and internal_service == "gemini"
-    )
-
-
-def file_convertor_should_go_to_on_premise_pipeline(request) -> bool:
-    """Route to On-premise OCR when ocr_model maps to 'on-premise' and file needs OCR."""
-    ocr_model = getattr(request, "ocr_model", "azure-di")
-    internal_service = get_internal_ocr_service(ocr_model)
-    return (
-        not request.mime_type.startswith("text/")
-        and not should_skip_ocr(request)
-        and internal_service == "on-premise"
-    )
-
-
-def file_convertor_should_go_to_on_premise_gpu_pipeline(request) -> bool:
-    """Route to On-premise OCR with GPU when ocr_model maps to 'on-premise-gpu' and file needs OCR."""
-    ocr_model = getattr(request, "ocr_model", "azure-di")
-    internal_service = get_internal_ocr_service(ocr_model)
-    return (
-        not request.mime_type.startswith("text/")
-        and not should_skip_ocr(request)
-        and internal_service == "on-premise-gpu"
-    )
 
 
 # OCR NODE ROUTING (used by Azure, Textact and Model03)
@@ -653,6 +576,65 @@ def should_route_to_table_merging(request, parse_result: ParseResult) -> bool:
     return True
 
 
+def route_after_ocr(parse_result: ParseResult, *, log_prefix: str, on_prem: bool = False):
+    """Dispatch an OCR backend's output to the next pipeline step.
+
+    Every OCR backend ends with the same downstream choice: TableMerging if
+    tables exist and ``table_merging`` was requested; otherwise VLM,
+    StructuredExtraction, or OutputFormatter depending on which post-OCR
+    tasks the request asked for.
+
+    Args:
+        parse_result: ParseResult produced by the OCR backend.
+        log_prefix: Tag for ``🔀`` log lines (e.g. ``"FULL_PAGE_AZURE"``).
+        on_prem: If True, use the on-prem predicates that additionally gate
+            VLM/SE on the actual presence of tables/figures/forms in the
+            extracted layout. Used by the local-GPU dots backend.
+
+    Returns:
+        Either a ``ParseResult`` (terminal OutputFormatter step) or a
+        Tensorlake future from ``<Task>.run.future(parse_result)``.
+    """
+    # Lazy imports — these modules import predicates from this file, so a
+    # top-level import here would create a cycle.
+    from tensorlake_docai.pipeline.output_formatter import format_final_output
+    from tensorlake_docai.vlm.cloud import VLMExtractionTask
+    from tensorlake_docai.extraction.structured_extraction_functions import (
+        StructuredExtraction,
+    )
+    from tensorlake_docai.tables.table_merging import TableMerging
+
+    request = parse_result.request
+
+    if should_route_to_table_merging(request, parse_result):
+        print(f"🔀 {log_prefix} → TableMerging")
+        return TableMerging().run.future(parse_result)
+
+    if on_prem:
+        go_output = on_prem_ocr_should_go_to_output_formatter(request, parse_result)
+        go_vlm = on_premise_ocr_should_go_to_vlm_extraction(request, parse_result)
+        go_se = on_premise_ocr_should_go_to_structured_extraction(request, parse_result)
+    else:
+        go_output = ocr_should_go_to_output_formatter(request)
+        go_vlm = ocr_should_go_to_vlm_extraction(request, parse_result)
+        go_se = ocr_should_go_to_structured_extraction(request, parse_result)
+
+    if go_output:
+        print(f"🔀 {log_prefix} → OutputFormatter")
+        return format_final_output(parse_result)
+
+    if go_vlm:
+        print(f"🔀 {log_prefix} → VLMExtractionTask")
+        return VLMExtractionTask().run.future(parse_result)
+
+    if go_se:
+        print(f"🔀 {log_prefix} → StructuredExtraction")
+        return StructuredExtraction().run.future(parse_result)
+
+    print(f"🔀 {log_prefix} → OutputFormatter")
+    return format_final_output(parse_result)
+
+
 def on_prem_ocr_should_go_to_output_formatter(request, parse_result: ParseResult) -> bool:
     """Go to OutputFormatter if no further processing needed for on-premise OCR"""
     has_table, has_figure, has_chart, has_form = _check_has_table_and_figure_and_chart_and_form(
@@ -687,7 +669,7 @@ def ocr_should_go_to_vlm_extraction(request, parse_result: ParseResult) -> bool:
         or request.page_classification_request
         or request.detect_signature
         or should_skip_ocr(request)
-    ) and request.ocr_model != "dotsocr-cloud"  # DotsOCR already does VLM-style work, skip the post-OCR VLM hop
+    )
 
 
 def on_premise_ocr_should_go_to_vlm_extraction(request, parse_result: ParseResult) -> bool:

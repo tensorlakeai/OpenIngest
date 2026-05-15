@@ -61,15 +61,12 @@ flowchart TD
     
     OCRSelect -->|gemini<br/>Gemini| Gemini[FullPageGeminiTask<br/>Gemini VLM OCR<br/>- Semantic tags<br/>- Tables/Figures<br/>- Native PDF support]
     
-    OCRSelect -->|dotsocr-cloud<br/>Cloud GPU| OnPrem[DotsOCRCloudGPUTask<br/>DotsOCR on Modal<br/>- Layout + Markdown<br/>- Figure OCR<br/>- Barcode detection]
-    
-    OCRSelect -->|dotsocr-local<br/>Local GPU| OnPremGPU[DotsOCRLocalGPUTask<br/>DotsOCR on local GPU<br/>- Same as dotsocr-cloud<br/>- Self-hosted GPU]
+    OCRSelect -->|dotsocr-local<br/>Tensorlake GPU| OnPremGPU[DotsOCRLocalGPUTask<br/>DotsOCR on local GPU<br/>- Layout + Markdown<br/>- Two-stage Ovis figure OCR<br/>- Barcode detection]
     
     %% Optional Header Correction
     Azure --> HeaderOpt{Header<br/>Correction?}
     Textract --> HeaderOpt
     Gemini --> HeaderOpt
-    OnPrem --> HeaderOpt
     OnPremGPU --> HeaderOpt
     
     HeaderOpt -->|Yes| HeaderCorr[Header Correction<br/>OpenAI GPT]
@@ -114,7 +111,7 @@ flowchart TD
     classDef decision fill:#fff9c4,stroke:#f57f17,stroke-width:2px,color:#000
     
     class FileConv entryPoint
-    class Azure,Textract,Gemini,OnPrem,OnPremGPU ocrModel
+    class Azure,Textract,Gemini,OnPremGPU ocrModel
     class VLMTask,VLMDirect,VLMProcess,VLMText vlmTask
     class SETask,SEText,SEFromVLM,SEProcess structTask
     class OutText,OutOCR,OutVLM,OutSE,Final output
@@ -139,7 +136,7 @@ flowchart LR
     E -->|azure-di| F1[Azure OCR]
     E -->|textract| F2[Textract OCR]
     E -->|gemini| F3[Gemini OCR]
-    E -->|dotsocr-cloud / dotsocr-local| F4[DotsOCR]
+    E -->|dotsocr-local| F4[DotsOCR on Tensorlake GPU]
     
     D --> G{Processing<br/>Needed?}
     F1 --> G
@@ -290,9 +287,8 @@ flowchart TD
 
 | Model | Provider | Speed | Layout | Tables | Figures | Forms | Special Features |
 |-------|----------|-------|--------|--------|---------|-------|------------------|
-| dotsocr-cloud *(default)* | DotsOCR GPU (Modal) | Fast | ✓ | ✓ | ✓ | - | Custom prompts, Barcodes |
-| dotsocr-local | DotsOCR GPU (your GPU) | Fast | ✓ | ✓ | ✓ | - | Same as dotsocr-cloud, self-hosted |
-| azure-di | Azure DI | Fast | ✓ | ✓ | ✓ | ✓ | Native PDF, Cell bboxes, 100pg chunks |
+| dotsocr-local | DotsOCR GPU (Tensorlake worker) | Fast | ✓ | ✓ | ✓ | - | Custom prompts, Barcodes, two-stage Ovis figure OCR |
+| azure-di *(default)* | Azure DI | Fast | ✓ | ✓ | ✓ | ✓ | Native PDF, Cell bboxes, 100pg chunks |
 | textract | AWS Textract | Fast | ✓ | ✓ | ✓ | ✓ | Native PDF, S3 async, Signatures |
 | gemini | Gemini VLM | Medium | ✓ | ✓ | ✓ | - | Native PDF, Semantic tagging |
 

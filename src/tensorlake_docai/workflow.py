@@ -23,16 +23,14 @@ from tensorlake_docai.pipeline.file_converter import normalize_file_type_and_upl
 from tensorlake_docai.ocr.azure import FullPageAzureTask  # noqa: F401
 from tensorlake_docai.ocr.textract import FullPageTextractTask  # noqa: F401
 from tensorlake_docai.ocr.gemini import FullPageGeminiTask  # noqa: F401
-from tensorlake_docai.ocr.dots_ocr_cloud_gpu import DotsOCRCloudGPUTask  # noqa: F401
 
-# On-prem-only (gated by `routing.validate_ocr_model_availability`):
+# Local GPU on-prem path (gated by `routing.validate_ocr_model_availability`).
 from tensorlake_docai.ocr.dots_ocr_local_gpu import DotsOCRLocalGPUTask  # noqa: F401
 from tensorlake_docai.ocr.figure_ocr import OvisFigureOCRTask  # noqa: F401
 
 # Post-OCR enrichment.
 from tensorlake_docai.tables.table_merging import TableMerging  # noqa: F401
 from tensorlake_docai.vlm.cloud import VLMExtractionTask  # noqa: F401
-from tensorlake_docai.vlm.ovis_summarization import OvisSummarizationTask  # noqa: F401
 from tensorlake_docai.extraction.form_filling import FormFilling  # noqa: F401
 
 # Output formatting (terminal node).

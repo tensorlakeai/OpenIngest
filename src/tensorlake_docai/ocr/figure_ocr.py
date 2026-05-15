@@ -1,14 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """
-GPU-based Figure OCR Task using Ovis model for classification and extraction.
+Local-GPU Figure OCR task using the Ovis VLM for classification and extraction.
 
-This module provides figure processing capabilities matching the Modal version:
-- Two-stage pipeline: Classification -> Type-specific extraction
+- Two-stage pipeline: classification -> type-specific extraction
 - Figure types: BARCODE, CHART, DIAGRAM, FORM, TABLE, OTHER
 - Barcode detection and decoding (pyzbar, zxing)
 - Base64 image encoding option
 - Async batch processing for efficiency
-- Runs as separate TensorLake function on dedicated GPU
+- Runs as a dedicated GPU function alongside DotsOCRLocalGPUTask
 """
 
 import os
@@ -55,10 +54,10 @@ GPU_MODELS = _gpu_models_env.split(",") if _gpu_models_env else None
 @cls()
 class OvisFigureOCRTask(BatchProcessor):
     """
-    TensorLake function for GPU-based figure OCR using Ovis model.
-    Runs on separate GPU machine from DotsOCR for better resource utilization.
+    Tensorlake function for GPU-based figure OCR using the Ovis model.
+    Runs on a separate GPU container from DotsOCR for better resource utilization.
 
-    Implements the same two-stage pipeline as Modal version:
+    Two-stage pipeline:
     1. Classify figures (BARCODE, CHART, DIAGRAM, FORM, TABLE, OTHER)
     2. Extract content with type-specific prompts
     """
@@ -605,8 +604,8 @@ class OvisFigureOCRTask(BatchProcessor):
             raise RequestException(
                 message=(
                     "OvisFigureOCRTask requires GPU_MODELS to be configured on the worker. "
-                    "Set GPU_MODELS (e.g. 'A100-80GB:1') in the deployment env, or use "
-                    "ocr_model='dotsocr-cloud' (Modal-hosted) on Tensorlake Cloud."
+                    "Set GPU_MODELS (e.g. 'A100-80GB:1') in the deployment env, or pick "
+                    "a cloud OCR backend (azure-di, textract, gemini) that doesn't need a GPU."
                 )
             )
 

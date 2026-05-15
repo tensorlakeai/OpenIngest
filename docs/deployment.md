@@ -50,8 +50,6 @@ SECRETS = [
     "AWS_ACCESS_KEY_ID",
     "AWS_SECRET_ACCESS_KEY",
     "AWS_REGION",
-    "MODAL_TOKEN_ID",
-    "MODAL_TOKEN_SECRET",
     "LOCAL_GPU_ENABLED",
 ]
 ```
@@ -66,7 +64,6 @@ tl secrets set AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT=... \
                 AZURE_DOCUMENT_INTELLIGENCE_KEY=...
 tl secrets set AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... \
                 AWS_REGION=us-east-1 S3_BUCKET_NAME=...
-tl secrets set MODAL_TOKEN_ID=... MODAL_TOKEN_SECRET=...
 tl secrets set GEMINI_API_KEY=...
 
 tl secrets list             # verify (values are hidden)
@@ -178,8 +175,8 @@ support `--local` for this mode.
 
 - `TENSORLAKE_MIN_CONTAINERS` — keep N warm containers per `@function`. `0`
   scales to zero (cheap, cold starts). Bump to 1–3 for low-latency prod.
-- `OCR_MEMORY_IN_GB` — memory ceiling for the on-premise OCR container
-  (dotsocr-cloud). Default 12.
+- `OCR_MEMORY_IN_GB` — memory ceiling for the on-premise OCR container.
+  Default 12.
 - Per-function `max_containers` — set in code, currently capped at 200
   for the OCR tasks. Raise carefully — each container costs.
 

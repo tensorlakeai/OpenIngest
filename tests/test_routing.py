@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Routing-table invariants — guards against silently dropping a provider
+"""Registry-table invariants — guards against silently dropping a provider
 or accidentally re-introducing the dropped `model06` (Marker)."""
 
-from tensorlake_docai.pipeline.routing import OCR_MODEL_MAPPING
+from tensorlake_docai.ocr import OCR_BACKENDS, DEFAULT_OCR_MODEL
 
 
 def test_supported_models():
-    assert set(OCR_MODEL_MAPPING) == {
-        "dotsocr-cloud",
+    assert set(OCR_BACKENDS) == {
         "dotsocr-local",
         "azure-di",
         "textract",
@@ -16,14 +15,21 @@ def test_supported_models():
 
 
 def test_marker_is_dropped():
-    assert "model06" not in OCR_MODEL_MAPPING
-    assert "marker" not in OCR_MODEL_MAPPING.values()
+    assert "model06" not in OCR_BACKENDS
+    assert not any("marker" in spec.lower() for spec in OCR_BACKENDS.values())
 
 
-def test_provider_strings_stable():
-    # Internal service identifiers — used by the routing predicates.
-    assert OCR_MODEL_MAPPING["dotsocr-cloud"] == "on-premise"
-    assert OCR_MODEL_MAPPING["dotsocr-local"] == "on-premise-gpu"
-    assert OCR_MODEL_MAPPING["azure-di"] == "azure"
-    assert OCR_MODEL_MAPPING["textract"] == "textract"
-    assert OCR_MODEL_MAPPING["gemini"] == "gemini"
+def test_backend_class_paths_stable():
+    # Stringified class paths — the pipeline imports these lazily so that
+    # GPU-only modules don't load in non-GPU workers.
+    assert OCR_BACKENDS["azure-di"] == "tensorlake_docai.ocr.azure.FullPageAzureTask"
+    assert OCR_BACKENDS["textract"] == "tensorlake_docai.ocr.textract.FullPageTextractTask"
+    assert OCR_BACKENDS["gemini"] == "tensorlake_docai.ocr.gemini.FullPageGeminiTask"
+    assert (
+        OCR_BACKENDS["dotsocr-local"]
+        == "tensorlake_docai.ocr.dots_ocr_local_gpu.DotsOCRLocalGPUTask"
+    )
+
+
+def test_default_model_is_in_registry():
+    assert DEFAULT_OCR_MODEL in OCR_BACKENDS

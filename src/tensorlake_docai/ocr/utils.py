@@ -1,15 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """
-Shared utilities for on-premise OCR tasks.
-
-This module contains common functions used by both Modal and GPU OCR tasks,
-as well as general batch processing utilities that can be used by other
-workflow tasks.
+Shared utilities for the local-GPU on-premise OCR pipeline.
 """
 
 import json
 import asyncio
-import os
 import re
 from typing import List, Dict, Any, Optional, NamedTuple, Literal, Iterator
 from abc import ABC, abstractmethod
@@ -21,13 +16,6 @@ from tensorlake_docai.models.layout_objects import PageLayoutElement, PageLayout
 from tensorlake_docai.pipeline.api import PageFragmentType
 from tensorlake_docai.pipeline.simple_page_creator import SimplePageCreator, ImageDimensions
 from tensorlake_docai.postprocess.output_cleaner import OutputCleaner
-
-DEPLOYMENT_APP_NAME = os.environ.get("DOTS_OCR_APP_NAME") or "dots_ocr_app"
-
-
-def modal_environment_name() -> Optional[str]:
-    # Returns None when unset so Modal falls back to the workspace default.
-    return os.environ.get("MODAL_ENVIRONMENT") or None
 
 
 # OCR Constants
@@ -166,10 +154,7 @@ def parse_dotsocr_full_page_output(output_text: str, scale_factor: float) -> Lis
 def create_page_elements_from_dotsocr_output(
     dotsocr_elements: List[dict], page_number: int = 1
 ) -> List[PageLayoutElement]:
-    """Convert DotsOCR output elements to PageLayoutElement objects.
-
-    Note: For Modal path, figure images are encoded separately in _process_figures_with_ovis.
-    """
+    """Convert DotsOCR output elements to PageLayoutElement objects."""
     try:
         from markdownify import markdownify as md
     except ImportError:
@@ -216,8 +201,6 @@ def create_page_elements_from_dotsocr_output(
                     match = re.match(r"^(#+)\s", stripped)
                     hierarchy_level = (len(match.group(1)) - 1) if match else 2
 
-            # Create PageLayoutElement
-            # Note: image_base64 is None here; it will be populated later in _process_figures_with_ovis for Modal path
             page_element = PageLayoutElement(
                 bbox=[
                     float(bbox[0]),
@@ -695,10 +678,6 @@ def create_page_layout_from_dotsocr_elements(
 
     Returns:
         Complete PageLayout object
-
-    Note:
-        Figure images are encoded separately in _process_figures_with_ovis for Modal path.
-        The image_base64 field is initialized as None here.
     """
     # Parse DotsOCR output to get layout elements
     parsed_elements = parse_dotsocr_full_page_output(
@@ -720,8 +699,6 @@ def create_page_layout_from_dotsocr_elements(
     # Scale bounding boxes from image coordinates to original PDF coordinates
     scale_bbox_to_original_coordinates(parsed_elements, image_size, pdf_size)
 
-    # Convert DotsOCR elements to PageLayoutElement objects
-    # Note: image_base64 will be populated later in _process_figures_with_ovis for Modal path
     page_elements = create_page_elements_from_dotsocr_output(parsed_elements, page_num)
 
     if not page_elements:
