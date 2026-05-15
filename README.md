@@ -50,6 +50,60 @@ See [`docs/pipeline.md`](docs/pipeline.md) for the full DAG and
 
 ---
 
+## Features
+
+Each stage is independent — toggle only what you need. Every feature below is gated by one field on `ParseRequest` and exposed as a CLI flag on `examples/parse_pdf.py`. Run `python examples/parse_pdf.py --help` for the full list, or [`docs/running.md`](docs/running.md) §4 for the field-by-field map.
+
+### Layout & OCR (always on)
+
+Layout-aware text, tables, figures, charts, formulas, headers, footers, page numbers, and reading order — across five interchangeable OCR backends ([`docs/models.md`](docs/models.md)). Output is a `ParsedDocument` with per-fragment bounding boxes and `ref_id`s, so anything downstream can re-locate the source pixels.
+
+### Table enrichment
+
+| Feature | CLI flag | What it does |
+|---|---|---|
+| **Cross-page table merging** | `--table-merging` | Stitches tables that wrap across pages, and same-page tables split by intervening text. Uses a fast Gemini "is this a continuation?" prompt per pair and falls back to a visual-alignment pass when column counts disagree. |
+| **Table summarization** | `--table-summarization` | One-sentence VLM summary attached to each table; `--table-summarization-prompt` overrides the default. |
+| **Table cell grounding** | `--table-cell-grounding` | Per-cell bounding boxes — useful for click-to-source UIs. |
+| **Table output format** | `--table-output-mode {markdown,html,json}` | Markdown by default; HTML preserves merged cells and spans. |
+
+### Figure & chart enrichment
+
+| Feature | CLI flag | What it does |
+|---|---|---|
+| **Figure summarization** | `--figure-summarization` | VLM caption per figure; `--figure-summarization-prompt` overrides. |
+| **Figure grounding** | `--figure-grounding` | Bounding boxes for text regions inside figures. |
+| **Chart extraction** | `--chart-extraction` | Extracts the underlying data series as JSON — line, bar, pie, scatter. |
+| **Figure OCR prompt** | `--figure-ocr-prompt` | Override the on-premise DotsOCR figure-OCR prompt. |
+
+### Forms
+
+| Feature | CLI flag | What it does |
+|---|---|---|
+| **Key-value extraction** | `--key-value-extraction` | Pulls key/value pairs out of form-shaped regions without a schema. |
+| **Structured extraction** | (use `extract_structured.py`) | Schema-driven extraction with citations — JSON Schema or Pydantic. See [`docs/running.md`](docs/running.md). |
+| **Form filling** | `form_filling=FormFillingRequest(...)` | Fills the source PDF/DOCX with extracted values and returns a base64 of the filled doc. Python-only — see [`docs/running.md`](docs/running.md). |
+
+### Detection
+
+| Feature | CLI flag | What it does |
+|---|---|---|
+| **Signature detection** | `--detect-signature` | Locates signatures via Textract; needs AWS keys. |
+| **Strikethrough removal** | `--detect-strikethrough` | Erases struck-through text *before* OCR so it doesn't pollute the output. Needs the `strikethrough_detector` Modal app — see [`docs/running.md`](docs/running.md) §2b. |
+| **Barcode detection** | `--detect-barcode` | Decodes 1D/2D barcodes (QR, Code-128, etc.). |
+
+### Page-level routing
+
+| Feature | CLI flag | What it does |
+|---|---|---|
+| **Page classification** | `--classify NAME:DESCRIPTION` (repeatable) | Multi-label or `--classification-type multi_class` classification using natural-language class definitions. |
+| **Cross-page header detection** | `--xpage-header-detection` | Drops repeating page headers/footers from the output. |
+| **Page selection** | `--pages 1 2 5` | 1-indexed; saves both money and time on long docs. |
+| **Chunking** | `--chunk-strategy {none,page,section,fragment}` | Controls the granularity of `chunks[]` in the output. |
+| **Drop fragment types** | `--ignore-sections page_footer figure` | Filter unwanted fragments from the final document. |
+
+---
+
 ## Quickstart
 
 Two ways to run — same `ParseRequest` payload, different runner:

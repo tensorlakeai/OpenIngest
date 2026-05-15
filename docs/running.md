@@ -90,13 +90,15 @@ pip install modal
 modal token new                                       # one-time auth (or rely on MODAL_TOKEN_ID/SECRET in .env)
 ```
 
+**Bring your own Modal account.** The repo doesn't ship with any workspace pre-wired — the apps deploy into whichever Modal workspace and environment your local CLI is currently pointed at. Check yours with `modal profile current` and `modal environment list`; switch with `modal profile activate <name>` and `modal config set-environment <name>` (or pass `MODAL_ENVIRONMENT=<name>` per-command). Whatever workspace + environment you `modal deploy` into is the same one your workflow must resolve against at runtime — so any `MODAL_TOKEN_ID`/`MODAL_TOKEN_SECRET`/`MODAL_ENVIRONMENT` overrides you use for deploy must also be exported (or registered as Tensorlake secrets) wherever the workflow runs.
+
 ### DotsOCR app (default name `dots_ocr_app`)
 
 ```bash
 modal deploy src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py
 ```
 
-The Modal app registers under the name `dots_ocr_app` (`src/tensorlake_docai/ocr/utils.py`). Override with `DOTS_OCR_APP_NAME` if you need a different name. Re-run `modal deploy` only when the source file changes.
+The Modal app registers under the name `dots_ocr_app` (`src/tensorlake_docai/ocr/utils.py`). Override with `DOTS_OCR_APP_NAME` if you need a different name — for example, to run multiple Modal deployments side-by-side in the same workspace. Re-run `modal deploy` only when the source file changes.
 
 **Model weights.** Both [rednote-hilab/dots.mocr](https://huggingface.co/rednote-hilab/dots.mocr) (layout/OCR) and [AIDC-AI/Ovis2.5-9B](https://huggingface.co/AIDC-AI/Ovis2.5-9B) (figure OCR) are baked into the Modal image at `modal deploy` time via `image.run_function(_bake_model_weights)`. The first `modal deploy` is slow (downloads ~25 GB from HF Hub once); subsequent re-deploys reuse the cached image layer. No external buckets, S3 credentials, or pre-seeded Modal Volumes required. Re-bake by re-running `modal deploy` whenever you want a fresher revision from HF.
 
@@ -151,29 +153,39 @@ See [`deployment.md`](deployment.md) for deploy mechanics, scaling knobs, and re
 
 ## 4. Exercising more of the DAG
 
-Both example scripts construct a `ParseRequest` — that object is the single API surface. The fields below toggle which downstream stages run; they're all defined in [`src/tensorlake_docai/pipeline/api.py`](../src/tensorlake_docai/pipeline/api.py). Edit the `ParseRequest(...)` block in `examples/parse_pdf.py` (or `examples/extract_structured.py`) and add what you need.
+Both example scripts construct a `ParseRequest` — that object is the single API surface. Every enrichment / detection stage is gated by a field on `ParseRequest` (defined in [`src/tensorlake_docai/pipeline/api.py`](../src/tensorlake_docai/pipeline/api.py)) and `examples/parse_pdf.py` exposes them as CLI flags. Run `python examples/parse_pdf.py --help` for the full list.
 
 ### Just OCR
 
-```python
-ParseRequest(
-    file_bytes=..., file_name="my.pdf", mime_type="application/pdf",
-    ocr_model="gemini",
-)
+```bash
+python examples/parse_pdf.py --file my.pdf --ocr-model gemini --local
 ```
 
 ### OCR + VLM enrichment
 
-```python
-ParseRequest(
-    file_bytes=..., file_name="my.pdf", mime_type="application/pdf",
-    ocr_model="gemini",
-    table_summarization=True,    # describe each table with a VLM
-    figure_summarization=True,   # describe each figure with a VLM
-    chart_extraction=True,       # extract data series from charts
-    detect_signature=True,       # Textract-based; needs AWS keys
-)
+```bash
+python examples/parse_pdf.py --file my.pdf --local \
+    --ocr-model gemini \
+    --table-summarization \
+    --figure-summarization \
+    --chart-extraction \
+    --detect-signature
 ```
+
+| Flag | Maps to `ParseRequest` field | Notes |
+|---|---|---|
+| `--table-merging` | `table_merging` | Stitch tables across pages or split by intervening text |
+| `--table-summarization` | `table_summarization` | One-sentence VLM summary per table; pair with `--table-summarization-prompt` |
+| `--table-cell-grounding` | `table_cell_grounding` | Per-cell bboxes |
+| `--figure-summarization` | `figure_summarization` | Pair with `--figure-summarization-prompt` |
+| `--figure-grounding` | `figure_grounding` | Bboxes for text regions inside figures |
+| `--figure-ocr-prompt` | `figure_ocr_prompt` | On-premise DotsOCR figure OCR override |
+| `--chart-extraction` | `chart_extraction` | Returns chart data as JSON |
+| `--key-value-extraction` | `key_value_extraction` | Form-region KV pairs |
+| `--detect-signature` | `detect_signature` | Textract-based; needs AWS keys |
+| `--detect-strikethrough` | `detect_strikethrough` | Needs the strikethrough Modal app — see §2b |
+| `--detect-barcode` | `detect_barcode` | |
+| `--xpage-header-detection` | `xpage_header_detection` | Remove repeating headers/footers |
 
 ### OCR + structured extraction
 
@@ -196,36 +208,38 @@ The bundled `Invoice` and `Customer` Pydantic schemas live at the top of that fi
 
 ### Page classification
 
-```python
-from tensorlake_docai.pipeline.api import (
-    ClassificationRequest, PageClassDefinition,
-)
+`--classify NAME:DESCRIPTION` is repeatable; `--classification-type` defaults to `multi_label`.
 
-ParseRequest(
-    ..., ocr_model="gemini",
-    page_classification_request=ClassificationRequest(
-        class_definitions=[
-            PageClassDefinition(class_name="invoice", description="Has invoice header + line items"),
-            PageClassDefinition(class_name="contract", description="Legal terms, signature block"),
-        ],
-        classification_type="multi_class",
-    ),
-)
+```bash
+python examples/parse_pdf.py --file my.pdf --local \
+    --ocr-model gemini \
+    --classify invoice:"Has invoice header + line items" \
+    --classify contract:"Legal terms, signature block" \
+    --classification-type multi_class
 ```
 
 ### Page selection, chunking, table format
 
-```python
-ParseRequest(
-    ..., ocr_model="gemini",
-    pages_to_parse=[1, 2, 5],         # 1-indexed
-    chunk_strategy="page",            # "none" | "page" | "section" | "fragment"
-    table_output_mode="html",         # "markdown" | "html" | "json"
-    table_merging=True,               # stitch tables that span pages
-)
+```bash
+python examples/parse_pdf.py --file my.pdf --local \
+    --ocr-model gemini \
+    --pages 1 2 5 \
+    --chunk-strategy page \
+    --table-output-mode html \
+    --table-merging
 ```
 
+| Flag | Maps to `ParseRequest` field |
+|---|---|
+| `--pages` | `pages_to_parse` (1-indexed) |
+| `--chunk-strategy` | `chunk_strategy` — `none` \| `page` \| `section` \| `fragment` |
+| `--table-output-mode` | `table_output_mode` — `markdown` \| `html` \| `json` |
+| `--ignore-sections` | `ignore_sections` — e.g. `--ignore-sections page_footer figure` |
+| `--include-images` | `include_images` |
+
 ### Form filling
+
+Form filling needs a `FormFillingRequest` (richer than a single string), so it's not on `parse_pdf.py`'s CLI. Add it inline:
 
 ```python
 from tensorlake_docai.pipeline.api import FormFillingRequest
