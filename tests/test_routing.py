@@ -25,10 +25,7 @@ def test_backend_class_paths_stable():
     assert OCR_BACKENDS["azure-di"] == "tensorlake_docai.ocr.azure.FullPageAzureTask"
     assert OCR_BACKENDS["textract"] == "tensorlake_docai.ocr.textract.FullPageTextractTask"
     assert OCR_BACKENDS["gemini"] == "tensorlake_docai.ocr.gemini.FullPageGeminiTask"
-    assert (
-        OCR_BACKENDS["dots-ocr"]
-        == "tensorlake_docai.ocr.dots_ocr_local_gpu.DotsOCRLocalGPUTask"
-    )
+    assert OCR_BACKENDS["dots-ocr"] == "tensorlake_docai.ocr.dots_ocr_local_gpu.DotsOCRLocalGPUTask"
 
 
 def test_default_model_is_in_registry():

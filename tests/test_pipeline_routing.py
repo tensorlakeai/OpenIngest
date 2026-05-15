@@ -79,9 +79,7 @@ def test_each_ocr_model_resolves_to_a_distinct_backend(ocr_model):
     backend_cls = resolve_ocr_backend(ocr_model)
     # Each model must map to a unique class
     other_classes = {
-        resolve_ocr_backend(m)
-        for m in OCR_BACKENDS
-        if m != ocr_model and m != "dots-ocr"
+        resolve_ocr_backend(m) for m in OCR_BACKENDS if m != ocr_model and m != "dots-ocr"
     }
     assert backend_cls not in other_classes
 

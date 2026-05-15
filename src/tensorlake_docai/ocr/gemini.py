@@ -644,4 +644,3 @@ class FullPageGeminiTask:  # type: ignore
                 markdown_lines.append("| " + " | ".join(sanitized_cells) + " |")
 
         return "\n".join(markdown_lines)
-
