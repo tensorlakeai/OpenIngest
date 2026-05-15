@@ -7,22 +7,10 @@ from tensorlake_docai.postprocess.header_correction import correct_document_head
 from tensorlake_docai.models.intermediate_objects import ParseResult
 from tensorlake_docai.models.layout_objects import PageLayout, PageLayoutElement
 from tensorlake_docai.pipeline.simple_page_creator import SimplePageCreator
-from tensorlake_docai.preprocess.strikethrough import (
-    clean_page_images,
-    build_multipage_pdf_bytes,
-    build_cleaned_pdf_for_request,
-)
 from tensorlake.applications import function, Retries, cls, RequestContext
 from tensorlake.applications import RequestError as RequestException
-from tensorlake_docai.pipeline.output_formatter import format_final_output
-from tensorlake_docai.vlm.cloud import VLMExtractionTask
-from tensorlake_docai.extraction.structured_extraction_functions import StructuredExtraction
-from tensorlake_docai.tables.table_merging import TableMerging
 from tensorlake_docai.pipeline.routing import (
-    ocr_should_go_to_output_formatter,
-    ocr_should_go_to_structured_extraction,
-    ocr_should_go_to_vlm_extraction,
-    should_route_to_table_merging,
+    route_after_ocr,
     FILE_TYPE_MAPPING,
     pil_image_to_base64,
 )
@@ -32,8 +20,6 @@ from tensorlake_docai.providers.error_utils import extract_provider_error_messag
 SECRETS = [
     "AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT",
     "AZURE_DOCUMENT_INTELLIGENCE_KEY",
-    "MODAL_TOKEN_ID",
-    "MODAL_TOKEN_SECRET",
     "OPENAI_API_KEY",
     "USE_AZURE_OPENAI",
     "AZURE_OPENAI_ENDPOINT",
@@ -51,9 +37,6 @@ class FullPageAzureTask:
 
         self.extractor: Optional[AzureMarkdownExtractor] = None
         self._init_extractor()
-        self._renumber_map: Optional[dict[int, int]] = (
-            None  # When user requests specific pages, we need to map the Azure page numbers to the original page numbers
-        )
 
     @function(
         image=simple_page_creator_image,
@@ -69,7 +52,6 @@ class FullPageAzureTask:
         if parse_result.request.mime_type.startswith("text/"):
             return parse_result
 
-        self._renumber_map = None
         (
             doc_bytes,
             page_dims,
@@ -95,9 +77,8 @@ class FullPageAzureTask:
                         + str(e)
                     )
 
-                # renumber map is set when a trimmed/cleaned PDF is built (e.g.when strikethrough detection is enabled)
                 requested_pages = list(range(1, total_pages + 1))
-                if (not self._renumber_map) and parse_result.request.pages_to_parse:
+                if parse_result.request.pages_to_parse:
                     requested_pages = parse_result.request.pages_to_parse
                 print(f"[FAT] Total pages: {total_pages}, Requested pages: {requested_pages}")
 
@@ -166,71 +147,15 @@ class FullPageAzureTask:
             except Exception as e:
                 print(f"[FAT] Header correction skipped: {e}")
 
-        if should_route_to_table_merging(parse_result.request, parse_result):
-            print("[FAT] FULL_PAGE_AZURE → TableMerging")
-            return TableMerging().run.future(parse_result)
-        elif ocr_should_go_to_output_formatter(parse_result.request):
-            print("[FAT] FULL_PAGE_AZURE → OutputFormatter")
-            return format_final_output(parse_result)
-        elif ocr_should_go_to_structured_extraction(parse_result.request, parse_result):
-            print("[FAT] FULL_PAGE_AZURE → StructuredExtraction")
-            return StructuredExtraction().run.future(parse_result)
-        elif ocr_should_go_to_vlm_extraction(parse_result.request, parse_result):
-            print("[FAT] FULL_PAGE_AZURE → VLMExtractionTask")
-            return VLMExtractionTask().run.future(parse_result)
-        else:
-            print("[FAT] FULL_PAGE_AZURE → OutputFormatter")
-            return format_final_output(parse_result)
+        return route_after_ocr(parse_result, log_prefix="FULL_PAGE_AZURE")
 
     def _prepare_document(
         self, parse_result: ParseResult
     ) -> Tuple[bytes, Dict[int, Tuple[int, int]], bool, Optional[str], float, Optional[dict]]:
         req = parse_result.request
-        detect_st = req.detect_strikethrough
         extension = FILE_TYPE_MAPPING.get(req.mime_type, None)
         if extension not in ["pdf", "jpg", "jpeg", "png", "tif", "tiff", "bmp"]:
             raise RequestException(message="unsupported file type: " + req.mime_type)
-
-        if detect_st:
-            if extension == "pdf":
-                pdf_bytes, renumber_map, total_cleaned = build_cleaned_pdf_for_request(
-                    parse_result,
-                    scale_factor=4,
-                    jpeg_quality=80,
-                    batch_size=5,
-                    final_pdf_dpi=72 * 4,
-                )
-                self._renumber_map = renumber_map
-                parse_result.usage = Usage(
-                    pages_parsed=total_cleaned,
-                    extraction_input_tokens_used=0,
-                    extraction_output_tokens_used=0,
-                    summarization_input_tokens_used=0,
-                    summarization_output_tokens_used=0,
-                )
-                return pdf_bytes, {}, False, None, 1.0, None
-            else:
-                spc = SimplePageCreator(scale_factor=1, memory_gb=MEMORY_IN_GB)
-                pdf_scale = 1
-                compression_quality = 100
-
-                pages = spc.get_images(parse_result)
-                cleaned = clean_page_images(pages.page_images)
-                ordered_original_pages = sorted(list(pages.page_images.keys()))
-                self._renumber_map = {i + 1: p for i, p in enumerate(ordered_original_pages)}
-                pdf_bytes = build_multipage_pdf_bytes(
-                    cleaned,
-                    scale_factor=pdf_scale,
-                    compression_quality=compression_quality,
-                )
-                parse_result.usage = Usage(
-                    pages_parsed=len(cleaned),
-                    extraction_input_tokens_used=0,
-                    extraction_output_tokens_used=0,
-                    summarization_input_tokens_used=0,
-                    summarization_output_tokens_used=0,
-                )
-                return pdf_bytes, {}, False, None, 1.0, None
 
         if extension == "pdf":
             file_bytes = (
@@ -323,12 +248,7 @@ class FullPageAzureTask:
         )
         for idx, page in enumerate(pages):
             azure_page_no = page.page_number
-            # Map to original page number when a trimmed PDF was used for OCR
-            page_no = (
-                self._renumber_map.get(azure_page_no, azure_page_no)
-                if self._renumber_map
-                else azure_page_no
-            )
+            page_no = azure_page_no
 
             # Update progress for each page
             current_page = pages_completed_so_far + idx + 1
@@ -419,7 +339,6 @@ class FullPageAzureTask:
             "page_header": PageFragmentType.PAGE_HEADER,
             "page_number": PageFragmentType.PAGE_NUMBER,
             "signature": PageFragmentType.SIGNATURE,
-            "strikethrough": PageFragmentType.STRIKETHROUGH,
         }
         out: List[PageLayoutElement] = []
         for frag in frags:

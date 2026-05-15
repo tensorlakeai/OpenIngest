@@ -102,7 +102,6 @@ def build_request(args: argparse.Namespace) -> ParseRequest:
         chunk_strategy=args.chunk_strategy,
         table_output_mode=args.table_output_mode,
         detect_signature=args.detect_signature,
-        detect_strikethrough=args.detect_strikethrough,
         detect_barcode=args.detect_barcode,
         table_merging=args.table_merging,
         table_summarization=args.table_summarization,
@@ -131,9 +130,9 @@ def main() -> None:
     core.add_argument("--file", required=True, help="Local path, s3:// URL, or https:// URL")
     core.add_argument(
         "--ocr-model",
-        default="dotsocr-cloud",
-        choices=["dotsocr-cloud", "dotsocr-local", "azure-di", "textract", "gemini"],
-        help="OCR backend (see docs/models.md). Default: dotsocr-cloud.",
+        default="azure-di",
+        choices=["dots-ocr", "azure-di", "textract", "gemini"],
+        help="OCR backend (see docs/models.md). Default: azure-di.",
     )
     core.add_argument("--pages", type=int, nargs="*", help="Pages to parse (1-indexed)")
     core.add_argument(
@@ -178,11 +177,6 @@ def main() -> None:
         help="Detect signatures (Textract; requires AWS keys)",
     )
     detection.add_argument(
-        "--detect-strikethrough",
-        action="store_true",
-        help="Remove strikethrough text before OCR (Modal GPU app required)",
-    )
-    detection.add_argument(
         "--detect-barcode", action="store_true", help="Detect barcodes in the document"
     )
 
@@ -222,7 +216,7 @@ def main() -> None:
     figures.add_argument(
         "--figure-ocr-prompt",
         default=None,
-        help="Override prompt for figure OCR (on-premise DotsOCR only)",
+        help="Override prompt for figure OCR (`dots-ocr` only)",
     )
     figures.add_argument(
         "--figure-grounding",

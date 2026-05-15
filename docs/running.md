@@ -1,13 +1,14 @@
 # Running the pipeline
 
-Two ways to run, same `ParseRequest` payload:
+Three ways to run, same `ParseRequest` payload:
 
 | Mode | Runner | When to use |
 |---|---|---|
 | **Local** (`--local`) | `run_local_application` | Reading/debugging code, iterating on a request, no Tensorlake account needed |
-| **Remote** | `run_remote_application` | Real workloads, large/parallel jobs, work that should survive your laptop closing |
+| **Remote (Python)** | `run_remote_application` | Real workloads, large/parallel jobs, work that should survive your laptop closing |
+| **Remote (HTTP)** | `POST https://api.tensorlake.ai/applications/normalize_file_type_and_upload` | Calling the deployed workflow from a non-Python client (Node, Go, shell, another service) |
 
-You can prototype with `--local`, then drop the flag once you have keys and a deployed workflow.
+You can prototype with `--local`, then drop the flag once you have keys and a deployed workflow. The HTTP path is documented in [`deployment.md`](deployment.md) §4.
 
 ---
 
@@ -59,10 +60,9 @@ export GEMINI_API_KEY=...
 | `ocr_model` | Required env vars |
 |---|---|
 | `gemini` | `GEMINI_API_KEY` |
-| `azure-di` | `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`, `AZURE_DOCUMENT_INTELLIGENCE_KEY` |
+| `azure-di` *(default)* | `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`, `AZURE_DOCUMENT_INTELLIGENCE_KEY` |
 | `textract` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME` |
-| `dotsocr-cloud` *(default)* | `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` |
-| `dotsocr-local` | Local CUDA GPU + `LOCAL_GPU_ENABLED=true` |
+| `dots-ocr` | CUDA GPU + `LOCAL_GPU_ENABLED=true` and `GPU_MODELS=<pool>` (e.g. `A100-80GB:1`) on the worker |
 
 VLM enrichment and structured extraction additionally need one of: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`.
 
@@ -72,47 +72,24 @@ Missing keys silently disable the dependent feature — the rest of the pipeline
 
 ---
 
-## 2b. Deploy the Modal GPU apps
+## 2b. Local GPU pipeline (`dots-ocr`)
 
-Two GPU-bound stages run on Modal, each deployed as its own Modal app — independent of `tl deploy` and of each other:
+`dots-ocr` runs both DotsOCR (layout + OCR) and Ovis2.5-9B (figure OCR) on a CUDA GPU you control — either a `--local` Python process on a CUDA-equipped host, or a Tensorlake worker with a GPU pool attached.
 
-| Modal app file | Default Modal app name | Override env var | Needed when |
-|---|---|---|---|
-| [`src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py`](../src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py) | `dots_ocr_app` | `DOTS_OCR_APP_NAME` | `ocr_model` is `dotsocr-cloud` (default) or `dotsocr-local` |
-| [`src/tensorlake_docai/ocr/adaptive_threshold_stage.py`](../src/tensorlake_docai/ocr/adaptive_threshold_stage.py) | `strikethrough_detector` | `STRIKETHROUGH_APP_NAME` | `ParseRequest(detect_strikethrough=True, ...)` |
-
-If you set either override, it must be exported in **both** the environment where you run `modal deploy` *and* the environment where the workflow runs, since each side reads the variable independently when registering and resolving the Modal app.
-
-Skip the DotsOCR app entirely if you only plan to use `gemini`, `azure-di`, or `textract`. Skip the strikethrough app if you never set `detect_strikethrough=True`.
+**Worker setup.** Set these env vars on the worker that owns the GPU:
 
 ```bash
-pip install modal
-modal token new                                       # one-time auth (or rely on MODAL_TOKEN_ID/SECRET in .env)
+LOCAL_GPU_ENABLED=true
+GPU_MODELS=A100-80GB:1            # whatever GPU pool the function should land on
 ```
 
-**Bring your own Modal account.** The repo doesn't ship with any workspace pre-wired — the apps deploy into whichever Modal workspace and environment your local CLI is currently pointed at. Check yours with `modal profile current` and `modal environment list`; switch with `modal profile activate <name>` and `modal config set-environment <name>` (or pass `MODAL_ENVIRONMENT=<name>` per-command). Whatever workspace + environment you `modal deploy` into is the same one your workflow must resolve against at runtime — so any `MODAL_TOKEN_ID`/`MODAL_TOKEN_SECRET`/`MODAL_ENVIRONMENT` overrides you use for deploy must also be exported (or registered as Tensorlake secrets) wherever the workflow runs.
+`validate_ocr_model_availability` in `pipeline/routing.py` rejects `dots-ocr` requests upfront when `LOCAL_GPU_ENABLED` is not truthy — so misconfigurations fail fast instead of stalling on a CPU container.
 
-### DotsOCR app (default name `dots_ocr_app`)
+**Model weights.** Both [rednote-hilab/dots.mocr](https://huggingface.co/rednote-hilab/dots.mocr) and [AIDC-AI/Ovis2.5-9B](https://huggingface.co/AIDC-AI/Ovis2.5-9B) are pulled from Hugging Face Hub on first cold-start (~25 GB). The container caches them on its ephemeral disk for the lifetime of that container; bump `min_containers=1` on the `@function(...)` decorator in `src/tensorlake_docai/ocr/dots_ocr_local_gpu.py` if you want to amortize the download.
 
-```bash
-modal deploy src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py
-```
+**Serving optimizations.** The local-GPU path is where the repo's serving work lives: vLLM async engine, two-stage Ovis classification → extraction, masked-region retry for partial DotsOCR responses, and concurrent DotsOCR/Ovis figure extraction. See `src/tensorlake_docai/ocr/dots_ocr_local_gpu.py` and `src/tensorlake_docai/ocr/figure_ocr.py`.
 
-The Modal app registers under the name `dots_ocr_app` (`src/tensorlake_docai/ocr/utils.py`). Override with `DOTS_OCR_APP_NAME` if you need a different name — for example, to run multiple Modal deployments side-by-side in the same workspace. Re-run `modal deploy` only when the source file changes.
-
-**Model weights.** Both [rednote-hilab/dots.mocr](https://huggingface.co/rednote-hilab/dots.mocr) (layout/OCR) and [AIDC-AI/Ovis2.5-9B](https://huggingface.co/AIDC-AI/Ovis2.5-9B) (figure OCR) are baked into the Modal image at `modal deploy` time via `image.run_function(_bake_model_weights)`. The first `modal deploy` is slow (downloads ~25 GB from HF Hub once); subsequent re-deploys reuse the cached image layer. No external buckets, S3 credentials, or pre-seeded Modal Volumes required. Re-bake by re-running `modal deploy` whenever you want a fresher revision from HF.
-
-**Cold starts.** Both `DotsOCRInference` and `OvisInference` ship with `min_containers=0`, so containers scale fully to zero when idle. The first request after an idle period pays ~60–90s while a fresh H100 container boots and vLLM loads weights from disk into GPU VRAM; subsequent requests within `scaledown_window=120s` reuse the warm container. If you want to avoid the cold-start hit (at the cost of one H100 sitting warm 24/7), bump `min_containers=1` on the relevant `@app.cls(...)` decorator in `src/tensorlake_docai/modal_runtimes/dots_ocr_cloud_gpu.py` and re-deploy.
-
-### Strikethrough detector app (default name `strikethrough_detector`)
-
-Needed only when callers set `detect_strikethrough=True` on `ParseRequest`. The GPU container runs a small object-detection model that erases strikethrough lines before OCR.
-
-```bash
-modal deploy src/tensorlake_docai/ocr/adaptive_threshold_stage.py
-```
-
-**No volume seeding required.** The detector weights ([`tensorlake/strikethrough-detector`](https://huggingface.co/tensorlake/strikethrough-detector)) are pulled from Hugging Face Hub and baked into the Modal image at build time, so the first deploy is slow but cold starts after that are fast. Re-deploy only when `adaptive_threshold_stage.py` changes (or when you want a newer revision of the HF model).
+Skip this section entirely if you only plan to use `gemini`, `azure-di`, or `textract`.
 
 ---
 
@@ -126,10 +103,10 @@ python examples/parse_pdf.py --file my.pdf --ocr-model gemini --local
 What `--local` does:
 
 - Every `@function`/`@application` in `src/tensorlake_docai/` runs **in your current Python process**, sequentially.
-- External HTTP calls (Gemini, Azure, Textract, OpenAI, Anthropic, Modal) still happen for real — you just skip Tensorlake's cloud orchestrator.
+- External HTTP calls (Gemini, Azure, Textract, OpenAI, Anthropic) still happen for real — you just skip Tensorlake's cloud orchestrator.
 - `print(...)` and `breakpoint()` work normally; you see every routing decision in your terminal.
 - Single-process, single-machine — slow for large PDFs (>50 pages).
-- Modal-backed OCR (`dotsocr-cloud`) still spins up a Modal container; only the orchestrator is local. The Modal app must already be deployed — see [section 2b](#2b-deploy-the-modal-gpu-app-only-for-dotsocr-cloud--dotsocr-local).
+- `dots-ocr` runs in-process too; you need a CUDA GPU on the host and `LOCAL_GPU_ENABLED=true` exported in the same shell.
 
 ---
 
@@ -179,11 +156,10 @@ python examples/parse_pdf.py --file my.pdf --local \
 | `--table-cell-grounding` | `table_cell_grounding` | Per-cell bboxes |
 | `--figure-summarization` | `figure_summarization` | Pair with `--figure-summarization-prompt` |
 | `--figure-grounding` | `figure_grounding` | Bboxes for text regions inside figures |
-| `--figure-ocr-prompt` | `figure_ocr_prompt` | On-premise DotsOCR figure OCR override |
+| `--figure-ocr-prompt` | `figure_ocr_prompt` | DotsOCR figure OCR prompt override (`dots-ocr` only) |
 | `--chart-extraction` | `chart_extraction` | Returns chart data as JSON |
 | `--key-value-extraction` | `key_value_extraction` | Form-region KV pairs |
 | `--detect-signature` | `detect_signature` | Textract-based; needs AWS keys |
-| `--detect-strikethrough` | `detect_strikethrough` | Needs the strikethrough Modal app — see §2b |
 | `--detect-barcode` | `detect_barcode` | |
 | `--xpage-header-detection` | `xpage_header_detection` | Remove repeating headers/footers |
 

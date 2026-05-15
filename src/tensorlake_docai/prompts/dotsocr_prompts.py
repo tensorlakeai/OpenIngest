@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """
-Centralized DotsOCR prompts used across on-prem OCR modules.
+Centralized DotsOCR prompts used across the `dots-ocr` modules.
 """
 
 DOTSOCR_LAYOUT_PROMPT = """Please output the layout information from the PDF image, including each layout element's bbox, its category, and the corresponding text content within the bbox.

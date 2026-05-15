@@ -35,7 +35,6 @@ class PageFragmentType(str, Enum):
     PAGE_HEADER = "page_header"
     PAGE_NUMBER = "page_number"
     SIGNATURE = "signature"
-    STRIKETHROUGH = "strikethrough"
 
     TRACKED_CHANGES = "tracked_changes"
     COMMENTS = "comments"
@@ -119,8 +118,6 @@ def fragment_type_from_d4la_class(name: str) -> PageFragmentType:
         return PageFragmentType.PAGE_NUMBER
     if name == "Signature":
         return PageFragmentType.SIGNATURE
-    if name == "strikethroughtext":
-        return PageFragmentType.STRIKETHROUGH
     raise ValueError(f"Unknown fragment type: {name}")
 
 
@@ -135,10 +132,6 @@ class SectionHeader(BaseModel):
 
 
 class Signature(BaseModel):
-    content: Optional[str] = None
-
-
-class Strikethrough(BaseModel):
     content: Optional[str] = None
 
 
@@ -257,7 +250,6 @@ class ParsedDocument(BaseModel):
 class Usage(BaseModel):
     pages_parsed: int
     signature_detection: bool = Field(default=False)
-    strikethrough_detection: bool = Field(default=False)
     ocr_input_tokens_used: Optional[int] = None
     ocr_output_tokens_used: Optional[int] = None
     extraction_input_tokens_used: Optional[int] = None
@@ -283,7 +275,6 @@ class FormFillingRequest(BaseModel):
 class QuotaResourceType(str, Enum):
     PAGES_PARSED = "pages_parsed"
     SIGNATURE_DETECTION = "signature_detection"
-    STRIKETHROUGH_DETECTION = "strikethrough_detection"
 
 
 class ResourceQuotaRequest(BaseModel):
@@ -363,15 +354,12 @@ class ParseRequest(BaseModel):
     mime_type: str
     skew_correction: bool = False
     detect_signature: bool = False
-    detect_strikethrough: bool = False
     detect_barcode: bool = False
     debug: bool = False
     chunk_strategy: Optional[str] = None
     table_parsing_strategy: Optional[Literal["tsr", "vlm"]] = "vlm"
     table_output_mode: Optional[Literal["html", "json", "markdown"]] = "markdown"
-    ocr_model: Optional[
-        Literal["dotsocr-cloud", "dotsocr-local", "azure-di", "textract", "gemini"]
-    ] = "dotsocr-cloud"
+    ocr_model: Optional[Literal["dots-ocr", "azure-di", "textract", "gemini"]] = "azure-di"
     structured_extraction: Optional[StructuredExtractionRequest] = (
         None  # For backward compatibility
     )
@@ -383,7 +371,7 @@ class ParseRequest(BaseModel):
     table_merging: bool = False
     figure_summarization: Optional[bool] = False
     figure_summarization_prompt: Optional[str] = None
-    figure_ocr_prompt: Optional[str] = None  # For automatic figure OCR in on-premise DotsOCR
+    figure_ocr_prompt: Optional[str] = None  # For automatic figure OCR in the `dots-ocr` path
     # This is to make the full page image in table and figure summarization optional
     chart_extraction: Optional[bool] = False
     table_cell_grounding: Optional[bool] = False

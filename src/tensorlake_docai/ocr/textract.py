@@ -9,20 +9,11 @@ from tensorlake_docai.models.layout_objects import PageLayoutElement, PageLayout
 from tensorlake.applications import Retries, cls, function
 from tensorlake.applications import RequestError as RequestException
 
-# Import downstream tasks
-from tensorlake_docai.pipeline.output_formatter import format_final_output
-from tensorlake_docai.vlm.cloud import VLMExtractionTask
-from tensorlake_docai.extraction.structured_extraction_functions import StructuredExtraction
-from tensorlake_docai.tables.table_merging import TableMerging
 from tensorlake_docai.postprocess.header_correction import correct_document_headers
 
-# Import routing functions
 from tensorlake_docai.pipeline.routing import (
-    ocr_should_go_to_output_formatter,
-    ocr_should_go_to_structured_extraction,
-    ocr_should_go_to_vlm_extraction,
+    route_after_ocr,
     handle_processing_error,
-    should_route_to_table_merging,
     FILE_TYPE_MAPPING,
     pil_image_to_base64,
 )
@@ -94,22 +85,8 @@ class FullPageTextractTask:  # type: ignore
             except Exception as e:
                 print(f"[FTT] Header correction skipped: {e}")
 
-        # Node-by-node routing decisions
-        if should_route_to_table_merging(parse_result.request, parse_result):
-            print("[FTT] FULL_PAGE_TEXTRACT → TableMerging")
-            return TableMerging().run.future(parse_result)
-        elif ocr_should_go_to_output_formatter(parse_result.request):
-            print("[FTT] FULL_PAGE_TEXTRACT → OutputFormatter")
-            return format_final_output(textract_result)
-        elif ocr_should_go_to_structured_extraction(parse_result.request, parse_result):
-            print("[FTT] FULL_PAGE_TEXTRACT → StructuredExtraction")
-            return StructuredExtraction().run.future(textract_result)
-        elif ocr_should_go_to_vlm_extraction(parse_result.request, parse_result):
-            print("[FTT] FULL_PAGE_TEXTRACT → VLMExtractionTask (VLM tasks needed)")
-            return VLMExtractionTask().run.future(textract_result)
-        else:
-            print("[FTT] FULL_PAGE_TEXTRACT → OutputFormatter")
-            return format_final_output(textract_result)
+        # textract_result is the same object as parse_result (mutated in place).
+        return route_after_ocr(textract_result, log_prefix="FULL_PAGE_TEXTRACT")
 
     def _process_pdf_direct(self, parse_result: ParseResult, start_time: float) -> ParseResult:
         """Process PDF with AWS Textract using image-based multiprocessing"""

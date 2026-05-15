@@ -85,7 +85,7 @@ def robust_azure_analyze_document(
                 user_message = extract_provider_error_message(exc)
                 user_message = (
                     user_message
-                    + " Or try using another OCR model such as textract or dotsocr-cloud."
+                    + " Or try using another OCR model such as textract, gemini, or dots-ocr."
                 )
                 raise RequestException(message=user_message)
             if attempt >= max_attempts:

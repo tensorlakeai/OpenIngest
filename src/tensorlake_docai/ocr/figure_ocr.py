@@ -1,14 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """
-GPU-based Figure OCR Task using Ovis model for classification and extraction.
+Local-GPU Figure OCR task using the Ovis VLM for classification and extraction.
 
-This module provides figure processing capabilities matching the Modal version:
-- Two-stage pipeline: Classification -> Type-specific extraction
+- Two-stage pipeline: classification -> type-specific extraction
 - Figure types: BARCODE, CHART, DIAGRAM, FORM, TABLE, OTHER
 - Barcode detection and decoding (pyzbar, zxing)
 - Base64 image encoding option
 - Async batch processing for efficiency
-- Runs as separate TensorLake function on dedicated GPU
+- Runs as a dedicated GPU function alongside DotsOCRLocalGPUTask
 """
 
 import os
@@ -32,9 +31,9 @@ from tensorlake_docai.pipeline.api import PageFragmentType
 from tensorlake_docai.pipeline.routing import (
     pil_image_to_base64,
     should_route_to_table_merging,
-    on_prem_ocr_should_go_to_output_formatter,
-    on_premise_ocr_should_go_to_vlm_extraction,
-    on_premise_ocr_should_go_to_structured_extraction,
+    dots_ocr_should_go_to_output_formatter,
+    dots_ocr_should_go_to_vlm_extraction,
+    dots_ocr_should_go_to_structured_extraction,
 )
 from tensorlake_docai.ocr.utils import BatchProcessor
 from tensorlake_docai.tables.table_merging import TableMerging
@@ -55,10 +54,10 @@ GPU_MODELS = _gpu_models_env.split(",") if _gpu_models_env else None
 @cls()
 class OvisFigureOCRTask(BatchProcessor):
     """
-    TensorLake function for GPU-based figure OCR using Ovis model.
-    Runs on separate GPU machine from DotsOCR for better resource utilization.
+    Tensorlake function for GPU-based figure OCR using the Ovis model.
+    Runs on a separate GPU container from DotsOCR for better resource utilization.
 
-    Implements the same two-stage pipeline as Modal version:
+    Two-stage pipeline:
     1. Classify figures (BARCODE, CHART, DIAGRAM, FORM, TABLE, OTHER)
     2. Extract content with type-specific prompts
     """
@@ -605,8 +604,8 @@ class OvisFigureOCRTask(BatchProcessor):
             raise RequestException(
                 message=(
                     "OvisFigureOCRTask requires GPU_MODELS to be configured on the worker. "
-                    "Set GPU_MODELS (e.g. 'A100-80GB:1') in the deployment env, or use "
-                    "ocr_model='dotsocr-cloud' (Modal-hosted) on Tensorlake Cloud."
+                    "Set GPU_MODELS (e.g. 'A100-80GB:1') in the deployment env, or pick "
+                    "a cloud OCR backend (azure-di, textract, gemini) that doesn't need a GPU."
                 )
             )
 
@@ -652,15 +651,15 @@ class OvisFigureOCRTask(BatchProcessor):
             print("🔀 OvisFigureOCRTask → TableMerging")
             return TableMerging().run.future(parse_result)
 
-        elif on_prem_ocr_should_go_to_output_formatter(parse_result.request, parse_result):
+        elif dots_ocr_should_go_to_output_formatter(parse_result.request, parse_result):
             print("🔀 OvisFigureOCRTask → OutputFormatter")
             return format_final_output(parse_result)
 
-        elif on_premise_ocr_should_go_to_vlm_extraction(parse_result.request, parse_result):
+        elif dots_ocr_should_go_to_vlm_extraction(parse_result.request, parse_result):
             print("🔀 OvisFigureOCRTask → VLMExtractionTask")
             return VLMExtractionTask().run.future(parse_result)
 
-        elif on_premise_ocr_should_go_to_structured_extraction(parse_result.request, parse_result):
+        elif dots_ocr_should_go_to_structured_extraction(parse_result.request, parse_result):
             print("🔀 OvisFigureOCRTask → StructuredExtraction")
             return StructuredExtraction().run.future(parse_result)
 

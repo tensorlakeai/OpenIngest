@@ -31,7 +31,7 @@ from tensorlake_docai.pipeline.routing import (
     ocr_should_go_to_output_formatter,
     ocr_should_go_to_structured_extraction,
     ocr_should_go_to_vlm_extraction,
-    on_premise_ocr_should_go_to_vlm_extraction,
+    dots_ocr_should_go_to_vlm_extraction,
     is_markdown_table,
     markdown_to_html_table,
 )
@@ -930,7 +930,7 @@ async def _resolve_table_alignment(
     output_tokens = 0
     was_corrected = False
 
-    if not parse_result or parse_result.request.ocr_model != "dotsocr-cloud":
+    if not parse_result or parse_result.request.ocr_model != "dots-ocr":
         return target_html, input_tokens, output_tokens, was_corrected
 
     try:
@@ -1569,7 +1569,7 @@ async def _orchestrate_table_merging_async(
             elif (
                 parse_result
                 and parse_result.request.ocr_model
-                == "dotsocr-cloud"  # gated behind the model check — the body is expensive
+                == "dots-ocr"  # gated behind the model check — the body is expensive
                 and frag.fragment_type == PageFragmentType.TEXT
                 and isinstance(frag.content, Text)
                 and frag.content.content
@@ -1763,10 +1763,10 @@ class TableMerging:
         elif ocr_should_go_to_structured_extraction(result.request, result):
             print("🔀 TableMerging → StructuredExtraction")
             return StructuredExtraction().run.future(result)
-        # Special handling for VLM extraction to support dotsocr-cloud
+        # Special handling for VLM extraction to support dots-ocr
         elif ocr_should_go_to_vlm_extraction(result.request, result) or (
-            result.request.ocr_model == "dotsocr-cloud"
-            and on_premise_ocr_should_go_to_vlm_extraction(result.request, result)
+            result.request.ocr_model == "dots-ocr"
+            and dots_ocr_should_go_to_vlm_extraction(result.request, result)
         ):
             print("🔀 TableMerging → VLMExtractionTask")
             return VLMExtractionTask().run.future(result)

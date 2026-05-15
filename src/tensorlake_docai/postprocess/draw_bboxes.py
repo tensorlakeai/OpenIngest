@@ -112,7 +112,6 @@ def draw_bboxes_on_image(
         "section_header": "#FFFF00",  # Yellow
         "form": "#00FFFF",  # Cyan
         "signature": "#FFA500",  # Orange
-        "strikethrough": "#800080",  # Purple
     }
     default_color = "#CCCCCC"  # Light gray for unknown types
 

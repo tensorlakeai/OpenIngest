@@ -18,15 +18,64 @@ pip install -e .
 
 ## 2. Configure keys
 
+Credentials live in **two places**, and you need both for a remote run:
+
+1. **Your local shell** — used by `tl deploy`, `run_remote_application`,
+   and any `--local` invocation. This is what `.env` is for.
+2. **Tensorlake's secret store** — used by the deployed `@function()`
+   containers at runtime. Local env vars do **not** propagate into remote
+   workers; you have to register them with Tensorlake explicitly.
+
+### 2a. Local shell
+
 ```bash
 cp .env.example .env
 $EDITOR .env
 set -a; source .env; set +a
 ```
 
-Required at minimum: `TENSORLAKE_API_KEY`, plus the keys for whichever
-`ocr_model` and VLM features you plan to enable. See
-[`models.md`](models.md) for the per-backend list.
+For a remote deploy you only strictly need `TENSORLAKE_API_KEY` in the
+shell (used by `tl deploy` and `run_remote_application`). For a
+`--local` dry-run you need every key the features you'll exercise
+require. See [`models.md`](models.md) for the per-backend list.
+
+### 2b. Tensorlake secrets (remote runs)
+
+Each `@function(secrets=[...])` in the codebase declares which env-var
+names Tensorlake should inject into its container at runtime. For
+example, `pipeline/file_converter.py` requests:
+
+```python
+SECRETS = [
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_REGION",
+    "LOCAL_GPU_ENABLED",
+]
+```
+
+Register the values you need with `tl secrets set NAME=VALUE`. Names
+must match the strings in the `SECRETS = [...]` lists exactly — inside
+each function the value is read via `os.environ["NAME"]`.
+
+```bash
+# OCR / VLM providers — set only what you'll actually call
+tl secrets set AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT=... \
+                AZURE_DOCUMENT_INTELLIGENCE_KEY=...
+tl secrets set AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... \
+                AWS_REGION=us-east-1 S3_BUCKET_NAME=...
+tl secrets set GEMINI_API_KEY=...
+
+tl secrets ls             # verify (values are hidden)
+tl secrets unset NAME       # remove
+```
+
+`.env.example` is the canonical list of names you might need —
+copy the variable names from there straight into `tl secrets set`.
+
+> **Re-deploy after changing secrets.** Per Tensorlake's docs, when you
+> add or update a secret used by an already-deployed application, you
+> have to re-run `tl deploy` for the new values to take effect.
 
 ## 3. Deploy the workflow
 
@@ -46,7 +95,12 @@ deployed application id.
 
 ## 4. Invoke it
 
-From a Python client:
+The deployed app's `@application()` entrypoint is
+`normalize_file_type_and_upload` (in `pipeline/file_converter.py`), so its
+URL path segment is that function name. You can call it from a Python
+client or directly over HTTP.
+
+### From a Python client
 
 ```python
 from tensorlake.applications import run_remote_application
@@ -64,6 +118,44 @@ handle = run_remote_application(normalize_file_type_and_upload, req.model_dump()
 print(handle.id)
 result = handle.output()
 ```
+
+### Over HTTP
+
+Same `ParseRequest` payload, just serialized as JSON. The URL segment
+matches the `@application()` function name:
+
+```bash
+# Build the request body (ParseRequest as JSON)
+python -c "
+import base64, json, pathlib
+print(json.dumps({
+    'file_name': 'invoice.pdf',
+    'mime_type': 'application/pdf',
+    'file_bytes': base64.b64encode(pathlib.Path('invoice.pdf').read_bytes()).decode(),
+    'ocr_model': 'azure-di',
+}))" > req.json
+
+# Submit the run
+curl https://api.tensorlake.ai/applications/normalize_file_type_and_upload \
+  -H "Authorization: Bearer $TENSORLAKE_API_KEY" \
+  -H "Content-Type: application/json" \
+  --data @req.json
+# → {"request_id":"beae8736ece31ef9"}
+```
+
+Fetch the result — the GET blocks until the run finishes, so no polling
+loop is required:
+
+```bash
+curl -X GET \
+  https://api.tensorlake.ai/applications/normalize_file_type_and_upload/requests/<request_id>/output \
+  -H "Authorization: Bearer $TENSORLAKE_API_KEY"
+```
+
+The response body is the `ParseResult` JSON — the same object
+`handle.output()` returns from the Python SDK. See the [Tensorlake
+quickstart](https://docs.tensorlake.ai/applications/quickstart) for the
+authoritative API reference.
 
 ## Local dry-run (no deploy)
 
@@ -83,8 +175,8 @@ support `--local` for this mode.
 
 - `TENSORLAKE_MIN_CONTAINERS` — keep N warm containers per `@function`. `0`
   scales to zero (cheap, cold starts). Bump to 1–3 for low-latency prod.
-- `OCR_MEMORY_IN_GB` — memory ceiling for the on-premise OCR container
-  (dotsocr-cloud). Default 12.
+- `OCR_MEMORY_IN_GB` — memory ceiling for the `dots-ocr` GPU container.
+  Default 12.
 - Per-function `max_containers` — set in code, currently capped at 200
   for the OCR tasks. Raise carefully — each container costs.
 

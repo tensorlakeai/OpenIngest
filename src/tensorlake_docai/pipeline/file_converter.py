@@ -7,25 +7,18 @@ from typing import List, Optional
 from tensorlake.applications import application, function, Retries
 from tensorlake.applications import RequestError as RequestException
 from tensorlake_docai.vlm.cloud import VLMExtractionTask
-from tensorlake_docai.ocr.azure import FullPageAzureTask
-from tensorlake_docai.ocr.textract import FullPageTextractTask
-from tensorlake_docai.ocr.gemini import FullPageGeminiTask
 from tensorlake_docai.pipeline.output_formatter import format_final_output
 from tensorlake_docai.extraction.structured_extraction_functions import StructuredExtraction
-from tensorlake_docai.ocr.dots_ocr_cloud_gpu import DotsOCRCloudGPUTask
 from tensorlake_docai.extraction.form_filling import FormFilling
 from tensorlake_docai.vlm.workflow_images import file_convertion_image
 from tensorlake_docai.pipeline.api import ParseRequest, Usage, QuotaResourceType
+from tensorlake_docai.ocr import resolve_ocr_backend
 from tensorlake_docai.pipeline.routing import (
     FILE_TYPE_MAPPING,
     download_file,
     file_convertor_should_go_to_output_formatter,
     file_convertor_should_go_to_vlm_extraction,
     file_convertor_should_go_to_structured_extraction,
-    file_convertor_should_go_to_full_page_textract,
-    file_convertor_should_go_to_full_page_gemini,
-    file_convertor_should_go_to_on_premise_pipeline,
-    file_convertor_should_go_to_on_premise_gpu_pipeline,
     validate_ocr_model_availability,
 )
 from tensorlake_docai.models.intermediate_objects import ParseResult
@@ -36,17 +29,10 @@ from tensorlake_docai.models.layout_objects import (
     PageFragmentType,
 )
 
-# Module-level sentinel; the actual class is lazily imported inside the
-# on-premise GPU dispatch path (see usage below) so the import is skipped
-# when LOCAL_GPU_ENABLED is not set.
-DotsOCRLocalGPUTask = None
-
 SECRETS = [
     "AWS_ACCESS_KEY_ID",
     "AWS_SECRET_ACCESS_KEY",
     "AWS_REGION",
-    "MODAL_TOKEN_ID",
-    "MODAL_TOKEN_SECRET",
     "LOCAL_GPU_ENABLED",
     # "AWS_SESSION_TOKEN", # only for local test
 ]
@@ -388,13 +374,6 @@ def validate_quota(request: ParseRequest, total_document_pages: int) -> None:
             if request.detect_signature and pages_to_process > quota.remaining_quota:
                 raise RequestException(
                     message=f"Quota exceeded: Signature detection requested for {pages_to_process} pages "
-                    f"but only {quota.remaining_quota} pages remaining for {quota.resource_type.value}"
-                )
-
-        elif quota.resource_type == QuotaResourceType.STRIKETHROUGH_DETECTION:
-            if request.detect_strikethrough and pages_to_process > quota.remaining_quota:
-                raise RequestException(
-                    message=f"Quota exceeded: Strikethrough detection requested for {pages_to_process} pages "
                     f"but only {quota.remaining_quota} pages remaining for {quota.resource_type.value}"
                 )
 
@@ -1062,25 +1041,10 @@ def normalize_file_type_and_upload(raw_request: dict) -> ParseResult | dict:
         print("🔀 FILE_CONVERTOR → StructuredExtraction (text file with SE)")
         return StructuredExtraction().run.future(parse_result)
 
-    elif file_convertor_should_go_to_full_page_textract(request):
-        print("🔀 FILE_CONVERTOR → FullPageTextractTask (textract OCR)")
-        return FullPageTextractTask().run.future(parse_result)
-
-    elif file_convertor_should_go_to_full_page_gemini(request):
-        print("🔀 FILE_CONVERTOR → FullPageGeminiTask (gemini OCR)")
-        return FullPageGeminiTask().run.future(parse_result)
-
-    elif file_convertor_should_go_to_on_premise_pipeline(request):
-        print("🔀 FILE_CONVERTOR → OnPremise Pipeline (on-premise OCR)")
-        return DotsOCRCloudGPUTask().run.future(parse_result)
-
-    elif file_convertor_should_go_to_on_premise_gpu_pipeline(request):
-        print("🔀 FILE_CONVERTOR → OnPremise Pipeline (on-premise OCR GPU)")
-        from tensorlake_docai.ocr.dots_ocr_local_gpu import DotsOCRLocalGPUTask
-
-        return DotsOCRLocalGPUTask().run.future(parse_result)
-
     else:
-        # Default fallback - Azure OCR
-        print("🔀 FILE_CONVERTOR → FullPageAzureTask (default azure OCR)")
-        return FullPageAzureTask().run.future(parse_result)
+        # Default: dispatch to the OCR backend selected by ``request.ocr_model``
+        # (or the registry default when the field is unset). Backends are
+        # responsible for short-circuiting if the file is text-only.
+        backend_cls = resolve_ocr_backend(request.ocr_model)
+        print(f"🔀 FILE_CONVERTOR → {backend_cls.__name__} (ocr_model={request.ocr_model!r})")
+        return backend_cls().run.future(parse_result)

@@ -1450,7 +1450,6 @@ class StructuredExtraction:
                     else 0
                 ),
                 signature_detection=result.request.detect_signature,
-                strikethrough_detection=result.request.detect_strikethrough,
             )
 
         # Add LLM tokens to existing usage

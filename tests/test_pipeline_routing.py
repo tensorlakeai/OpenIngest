@@ -21,6 +21,7 @@ from tensorlake_docai.models.layout_objects import (
     PageLayout,
     PageLayoutElement,
 )
+from tensorlake_docai.ocr import OCR_BACKENDS, resolve_ocr_backend
 from tensorlake_docai.pipeline import routing
 from tensorlake_docai.pipeline.api import PageFragmentType, ParseRequest
 
@@ -60,49 +61,41 @@ def _parse_result(request: ParseRequest, elements: list[PageLayoutElement]) -> P
     return ParseResult(document_layout=layout, request=request)
 
 
-# ---- ocr_model → provider routing ----------------------------------------
+# ---- ocr_model → backend resolution --------------------------------------
 
 
-# NOTE on routing semantics: `file_convertor_should_go_to_full_page_azure` is
-# the catch-all "default" predicate — it returns True for every non-text file
-# that needs OCR, regardless of ocr_model. The other provider predicates are
-# more specific (they check `get_internal_ocr_service(ocr_model)`). At runtime,
-# the more-specific edge wins. So these tests verify each model-specific
-# predicate fires for its own model and only its own model.
-
-SPECIFIC_PROVIDER_PREDICATES = {
-    "textract": routing.file_convertor_should_go_to_full_page_textract,
-    "dotsocr-cloud": routing.file_convertor_should_go_to_on_premise_pipeline,
-    "dotsocr-local": routing.file_convertor_should_go_to_on_premise_gpu_pipeline,
-    "gemini": routing.file_convertor_should_go_to_full_page_gemini,
-}
+# Verify that each public ocr_model resolves to a distinct backend class, and
+# that the catch-all "non-text file needs OCR" predicate fires for every
+# supported model. This is the same invariant the old per-backend predicates
+# checked, but verified at the registry level.
 
 
-@pytest.mark.parametrize("ocr_model,predicate", list(SPECIFIC_PROVIDER_PREDICATES.items()))
-def test_specific_provider_predicate_matches_its_model(ocr_model, predicate):
+@pytest.mark.parametrize("ocr_model", sorted(OCR_BACKENDS))
+def test_each_ocr_model_resolves_to_a_distinct_backend(ocr_model):
+    if ocr_model == "dots-ocr":
+        pytest.skip("dots backend requires vllm / CUDA — skip import resolution in CI")
     req = _pdf_request(ocr_model=ocr_model)
-    assert predicate(req), f"{predicate.__name__} should match for {ocr_model}"
-    # And every *other* specific predicate must reject this model
-    for other_model, other_pred in SPECIFIC_PROVIDER_PREDICATES.items():
-        if other_model == ocr_model:
-            continue
-        assert not other_pred(req), f"{other_pred.__name__} should NOT match for {ocr_model}"
+    assert routing.file_convertor_should_go_to_ocr(req)
+    backend_cls = resolve_ocr_backend(ocr_model)
+    # Each model must map to a unique class
+    other_classes = {
+        resolve_ocr_backend(m) for m in OCR_BACKENDS if m != ocr_model and m != "dots-ocr"
+    }
+    assert backend_cls not in other_classes
 
 
-def test_azure_di_falls_through_to_azure_default():
-    """azure-di has no specific predicate — it relies on the Azure default
-    catch-all. Verify none of the specific predicates pick it up, and the
-    default does."""
-    req = _pdf_request(ocr_model="azure-di")
-    for pred in SPECIFIC_PROVIDER_PREDICATES.values():
-        assert not pred(req), f"{pred.__name__} unexpectedly matched azure-di"
-    assert routing.file_convertor_should_go_to_full_page_azure(req)
+def test_unknown_ocr_model_falls_back_to_default():
+    """Unknown values should not crash — they fall back to DEFAULT_OCR_MODEL.
+    pydantic's Literal validates real user input at the API boundary; this
+    guards against internal callers passing through stale strings."""
+    assert resolve_ocr_backend("model99") is resolve_ocr_backend("azure-di")
+    assert resolve_ocr_backend(None) is resolve_ocr_backend("azure-di")
 
 
 def test_text_file_skips_ocr_and_goes_to_output_formatter():
     req = _text_request()
     assert routing.file_convertor_should_go_to_output_formatter(req)
-    assert not routing.file_convertor_should_go_to_full_page_azure(req)
+    assert not routing.file_convertor_should_go_to_ocr(req)
 
 
 def test_text_file_with_structured_extraction_goes_to_structured_extraction():
@@ -116,11 +109,6 @@ def test_text_file_with_structured_extraction_goes_to_structured_extraction():
     )
     assert routing.file_convertor_should_go_to_structured_extraction(req)
     assert not routing.file_convertor_should_go_to_output_formatter(req)
-
-
-def test_unknown_ocr_model_raises_value_error():
-    with pytest.raises(ValueError):
-        routing.get_internal_ocr_service("model99")
 
 
 # ---- post-OCR routing: bare parse → output formatter ---------------------
@@ -181,15 +169,6 @@ def test_figure_summarization_routes_to_vlm_when_figures_present():
     parse_result = _parse_result(req, [_element(PageFragmentType.FIGURE)])
 
     assert routing.ocr_should_go_to_vlm_extraction(req, parse_result)
-
-
-def test_dotsocr_cloud_never_routes_to_vlm():
-    """dotsocr-cloud already does VLM-style work; the post-OCR VLM hop is
-    skipped."""
-    req = _pdf_request(ocr_model="dotsocr-cloud", figure_summarization=True)
-    parse_result = _parse_result(req, [_element(PageFragmentType.FIGURE)])
-
-    assert not routing.ocr_should_go_to_vlm_extraction(req, parse_result)
 
 
 # ---- should_skip_ocr -----------------------------------------------------

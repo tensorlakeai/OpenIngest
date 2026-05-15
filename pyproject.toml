@@ -23,7 +23,6 @@ classifiers = [
 
 dependencies = [
     "tensorlake",
-    "modal",
     "huggingface_hub",
     # LLM / VLM providers
     "openai==2.3.0",

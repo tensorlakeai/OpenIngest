@@ -8,17 +8,8 @@ from tensorlake.applications import function, Retries, cls, RequestContext
 from tensorlake.applications import RequestError as RequestException
 from tensorlake_docai.models.intermediate_objects import ParseResult
 from tensorlake_docai.vlm.workflow_images import ocr_gpu_cuda_image
-from tensorlake_docai.extraction.structured_extraction_functions import StructuredExtraction
-from tensorlake_docai.tables.table_merging import TableMerging
-from tensorlake_docai.pipeline.output_formatter import format_final_output
 from tensorlake_docai.pipeline.api import PageFragmentType
-from tensorlake_docai.pipeline.routing import (
-    on_prem_ocr_should_go_to_output_formatter,
-    on_premise_ocr_should_go_to_vlm_extraction,
-    on_premise_ocr_should_go_to_structured_extraction,
-    should_route_to_table_merging,
-)
-from tensorlake_docai.vlm.cloud import VLMExtractionTask
+from tensorlake_docai.pipeline.routing import route_after_ocr
 from tensorlake_docai.postprocess.header_correction import correct_document_headers
 from tensorlake_docai.pipeline.simple_page_creator import ImageDimensions
 from tensorlake_docai.ocr.utils import (
@@ -453,9 +444,9 @@ class DotsOCRLocalGPUTask(BatchProcessor):
         if GPU_MODELS is None:
             raise RequestException(
                 message=(
-                    "ocr_model='dotsocr-local' requires GPU_MODELS to be configured on the "
+                    "ocr_model='dots-ocr' requires GPU_MODELS to be configured on the "
                     "worker. Set GPU_MODELS (e.g. 'A100-80GB:1') in the deployment env, or "
-                    "use ocr_model='dotsocr-cloud' (Modal-hosted) on Tensorlake Cloud."
+                    "pick a cloud OCR backend (azure-di, textract, gemini)."
                 )
             )
 
@@ -500,23 +491,4 @@ class DotsOCRLocalGPUTask(BatchProcessor):
             print("🔀 DotsOCRLocalGPUTask → OvisFigureOCRTask (separate GPU)")
             return OvisFigureOCRTask().run.future(parse_result)
 
-        # Node-by-node routing decisions
-        if should_route_to_table_merging(parse_result.request, parse_result):
-            print("🔀 DotsOCRLocalGPUTask → TableMerging")
-            return TableMerging().run.future(parse_result)
-
-        elif on_prem_ocr_should_go_to_output_formatter(parse_result.request, parse_result):
-            print("🔀 DotsOCRLocalGPUTask → OutputFormatter")
-            return format_final_output(parse_result)
-
-        elif on_premise_ocr_should_go_to_vlm_extraction(parse_result.request, parse_result):
-            print("🔀 DotsOCRLocalGPUTask → VLMExtractionTask")
-            return VLMExtractionTask().run.future(parse_result)
-
-        elif on_premise_ocr_should_go_to_structured_extraction(parse_result.request, parse_result):
-            print("🔀 DotsOCRLocalGPUTask → StructuredExtraction")
-            return StructuredExtraction().run.future(parse_result)
-
-        else:
-            print("🔀 DotsOCRLocalGPUTask → OutputFormatter")
-            return format_final_output(parse_result)
+        return route_after_ocr(parse_result, log_prefix="DotsOCRLocalGPUTask", dots_ocr=True)

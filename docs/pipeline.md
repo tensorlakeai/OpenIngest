@@ -55,22 +55,19 @@ flowchart TD
     %% OCR Routes
     Route -->|Need OCR| OCRSelect{OCR Model<br/>Selection}
     
-    OCRSelect -->|azure-di<br/>Azure| Azure[FullPageAzureTask<br/>Azure DI<br/>- Layout + Markdown<br/>- Tables/Forms<br/>- Figure extraction<br/>-  Native PDF support]
+    OCRSelect -->|azure-di<br/>Azure cloud| Azure[FullPageAzureTask<br/>Azure Document Intelligence<br/>- Layout + Markdown<br/>- Tables/Forms<br/>- Figure extraction<br/>- Native PDF support]
     
-    OCRSelect -->|textract<br/>Textract| Textract[FullPageTextractTask<br/>AWS Textract<br/>- Layout + Markdown<br/>- Tables/Forms<br/>- Figure extraction<br/>-  Native PDF support]
+    OCRSelect -->|textract<br/>AWS cloud| Textract[FullPageTextractTask<br/>AWS Textract<br/>- Layout + Markdown<br/>- Tables/Forms<br/>- Figure extraction<br/>- Native PDF support]
     
-    OCRSelect -->|gemini<br/>Gemini| Gemini[FullPageGeminiTask<br/>Gemini VLM OCR<br/>- Semantic tags<br/>- Tables/Figures<br/>- Native PDF support]
+    OCRSelect -->|gemini<br/>Google cloud| Gemini[FullPageGeminiTask<br/>Google Gemini VLM<br/>- Semantic tags<br/>- Tables/Figures<br/>- Native PDF support]
     
-    OCRSelect -->|dotsocr-cloud<br/>Cloud GPU| OnPrem[DotsOCRCloudGPUTask<br/>DotsOCR on Modal<br/>- Layout + Markdown<br/>- Figure OCR<br/>- Barcode detection]
-    
-    OCRSelect -->|dotsocr-local<br/>Local GPU| OnPremGPU[DotsOCRLocalGPUTask<br/>DotsOCR on local GPU<br/>- Same as dotsocr-cloud<br/>- Self-hosted GPU]
+    OCRSelect -->|dots-ocr<br/>Tensorlake GPU worker| DotsOCR[DotsOCRLocalGPUTask<br/>DotsOCR on Tensorlake GPU worker<br/>- Layout + Markdown<br/>- Two-stage Ovis figure OCR<br/>- Barcode detection]
     
     %% Optional Header Correction
     Azure --> HeaderOpt{Header<br/>Correction?}
     Textract --> HeaderOpt
     Gemini --> HeaderOpt
-    OnPrem --> HeaderOpt
-    OnPremGPU --> HeaderOpt
+    DotsOCR --> HeaderOpt
     
     HeaderOpt -->|Yes| HeaderCorr[Header Correction<br/>OpenAI GPT]
     HeaderOpt -->|No| PostOCR
@@ -114,7 +111,7 @@ flowchart TD
     classDef decision fill:#fff9c4,stroke:#f57f17,stroke-width:2px,color:#000
     
     class FileConv entryPoint
-    class Azure,Textract,Gemini,OnPrem,OnPremGPU ocrModel
+    class Azure,Textract,Gemini,DotsOCR ocrModel
     class VLMTask,VLMDirect,VLMProcess,VLMText vlmTask
     class SETask,SEText,SEFromVLM,SEProcess structTask
     class OutText,OutOCR,OutVLM,OutSE,Final output
@@ -136,10 +133,10 @@ flowchart LR
     
     CONV --> E
     
-    E -->|azure-di| F1[Azure OCR]
-    E -->|textract| F2[Textract OCR]
-    E -->|gemini| F3[Gemini OCR]
-    E -->|dotsocr-cloud / dotsocr-local| F4[DotsOCR]
+    E -->|azure-di| F1[Azure Document Intelligence]
+    E -->|textract| F2[AWS Textract]
+    E -->|gemini| F3[Google Gemini VLM]
+    E -->|dots-ocr| F4[DotsOCR on Tensorlake GPU worker]
     
     D --> G{Processing<br/>Needed?}
     F1 --> G
@@ -288,13 +285,12 @@ flowchart TD
 
 ## OCR Model Comparison Table
 
-| Model | Provider | Speed | Layout | Tables | Figures | Forms | Special Features |
-|-------|----------|-------|--------|--------|---------|-------|------------------|
-| dotsocr-cloud *(default)* | DotsOCR GPU (Modal) | Fast | ✓ | ✓ | ✓ | - | Custom prompts, Barcodes |
-| dotsocr-local | DotsOCR GPU (your GPU) | Fast | ✓ | ✓ | ✓ | - | Same as dotsocr-cloud, self-hosted |
-| azure-di | Azure DI | Fast | ✓ | ✓ | ✓ | ✓ | Native PDF, Cell bboxes, 100pg chunks |
-| textract | AWS Textract | Fast | ✓ | ✓ | ✓ | ✓ | Native PDF, S3 async, Signatures |
-| gemini | Gemini VLM | Medium | ✓ | ✓ | ✓ | - | Native PDF, Semantic tagging |
+| `ocr_model` | Provider | Speed | Layout | Tables | Figures | Forms | Special Features |
+|-------------|----------|-------|--------|--------|---------|-------|------------------|
+| `dots-ocr` | DotsOCR on Tensorlake GPU worker | Fast | ✓ | ✓ | ✓ | - | Custom prompts, Barcodes, two-stage Ovis figure OCR |
+| `azure-di` *(default)* | Azure Document Intelligence | Fast | ✓ | ✓ | ✓ | ✓ | Native PDF, Cell bboxes, 100pg chunks |
+| `textract` | AWS Textract | Fast | ✓ | ✓ | ✓ | ✓ | Native PDF, S3 async, Signatures |
+| `gemini` | Google Gemini VLM | Medium | ✓ | ✓ | ✓ | - | Native PDF, Semantic tagging |
 
 ---
 
@@ -304,7 +300,7 @@ flowchart TD
 flowchart TD
     Input[File Input] --> Type{File Type?}
     
-    Type -->|PDF| PDF[PDF Processing<br/>✓ All OCR models<br/>✓ Page selection<br/>✓ Strikethrough cleaning]
+    Type -->|PDF| PDF[PDF Processing<br/>✓ All OCR models<br/>✓ Page selection]
     
     Type -->|Images<br/>jpg/png/tiff| IMG[Image Processing<br/>✓ All OCR models<br/>✓ RGBA conversion<br/>✓ Multi-page TIFF]
     

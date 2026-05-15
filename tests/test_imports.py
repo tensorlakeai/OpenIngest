@@ -14,7 +14,6 @@ OCR_PROVIDERS = [
     ("tensorlake_docai.ocr.azure", "FullPageAzureTask"),
     ("tensorlake_docai.ocr.textract", "FullPageTextractTask"),
     ("tensorlake_docai.ocr.gemini", "FullPageGeminiTask"),
-    ("tensorlake_docai.ocr.dots_ocr_cloud_gpu", "DotsOCRCloudGPUTask"),
     ("tensorlake_docai.ocr.dots_ocr_local_gpu", "DotsOCRLocalGPUTask"),
     ("tensorlake_docai.ocr.figure_ocr", "OvisFigureOCRTask"),
 ]
@@ -37,7 +36,6 @@ def test_pipeline_modules_importable():
         "tensorlake_docai.models.layout_objects",
         "tensorlake_docai.tables.table_merging",
         "tensorlake_docai.vlm.cloud",
-        "tensorlake_docai.vlm.ovis_summarization",
         "tensorlake_docai.extraction.structured_extraction_functions",
     ):
         importlib.import_module(mod)

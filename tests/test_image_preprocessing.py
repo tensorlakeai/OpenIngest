@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Image preprocessing helpers for the on-premise OCR pipeline. Pure math
+"""Image preprocessing helpers for the `dots-ocr` pipeline. Pure math
 plus a small PIL-only branch — no fitz or networked calls."""
 
 import pytest
