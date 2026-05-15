@@ -64,8 +64,8 @@ dependencies = [
 dev = ["pytest", "pytest-mock", "ruff", "black"]
 
 [project.urls]
-Homepage = "https://github.com/tensorlake/document-ai"
-Issues = "https://github.com/tensorlake/document-ai/issues"
+Homepage = "https://github.com/tensorlakeai/document-ai"
+Issues = "https://github.com/tensorlakeai/document-ai/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -76,8 +76,8 @@ tensorlake_docai = ["py.typed"]
 
 [tool.black]
 line-length = 100
-target-version = ["py310"]
+target-version = ["py312"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py312"
