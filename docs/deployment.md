@@ -174,10 +174,22 @@ support `--local` for this mode.
 
 - `TENSORLAKE_MIN_CONTAINERS` — keep N warm containers per `@function`. `0`
   scales to zero (cheap, cold starts). Bump to 1–3 for low-latency prod.
-- `OCR_MEMORY_IN_GB` — memory ceiling for the `dots-ocr` GPU container.
-  Default 12.
+  Applies to the cloud OCR tasks (`azure-di`, `gemini`, `textract`), the
+  file converter, and the VLM enrichment task. The two GPU tasks
+  (`DotsOCRTask`, `OvisFigureOCRTask`) hardcode `min_containers=1,
+  max_containers=1` and ignore this variable.
+- `OCR_GPU_MEMORY_IN_GB` — memory ceiling for the `dots-ocr` GPU container.
+  Default 32.
+- `OVIS_MEMORY_IN_GB` — memory ceiling for the Ovis2.5 figure-OCR GPU
+  container. Default 24.
 - Per-function `max_containers` — set in code, currently capped at 200
-  for the OCR tasks. Raise carefully — each container costs.
+  for the cloud OCR tasks. Raise carefully — each container costs.
+  (The GPU tasks are capped at 1 in code; raise both `min_containers` and
+  `max_containers` in `dots_ocr.py` / `figure_ocr.py` if you need more.)
+
+The `dots-ocr` GPU containers also need a GPU pool to schedule on, which
+isn't part of Tensorlake's open serverless tier today — see [`models.md`](models.md)
+for the available hosting paths.
 
 ## Removing a deployment
 
