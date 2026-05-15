@@ -15,7 +15,7 @@ constraints (cost, latency, features, deployment model) and pass it via
 | `gemini` | Google Gemini VLM | ✅ | ✅ | partial | — | ✅ | Google cloud |
 
 `dotsocr-local` is only deployable when a GPU worker is available — i.e. an
-on-prem Tensorlake deployment with `ONPREM_GPU_ENABLED=true` and
+on-prem Tensorlake deployment with `LOCAL_GPU_ENABLED=true` and
 `GPU_MODELS` configured on the worker, or a local `--local` run on a
 CUDA-equipped host. On Tensorlake Cloud (which doesn't currently
 provision GPU workers for application functions), use `dotsocr-cloud`.
@@ -41,7 +41,7 @@ pipeline still runs.
 
 ## Figure OCR (optional, dotsocr-cloud / dotsocr-local only)
 
-When `ONPREM_GPU_ENABLED=true`, DotsOCR outputs are post-processed by
+When `LOCAL_GPU_ENABLED=true`, DotsOCR outputs are post-processed by
 [Ovis2.5-9B](https://huggingface.co/AIDC-AI/Ovis2.5-9B) running on a
 local GPU. The Ovis pass classifies each cropped figure (`BARCODE`,
 `CHART`, `DIAGRAM`, `FORM`, `TABLE`, `OTHER`) and extracts content with a

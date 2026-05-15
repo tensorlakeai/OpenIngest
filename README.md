@@ -171,7 +171,7 @@ libraries. Credit and thanks to:
   `src/tensorlake_docai/postprocess/output_cleaner.py`).
 - **[Ovis2.5-9B](https://huggingface.co/AIDC-AI/Ovis2.5-9B)** (AIDC-AI) —
   the VLM used for figure OCR classification and extraction when
-  `ONPREM_GPU_ENABLED=true`.
+  `LOCAL_GPU_ENABLED=true`.
 - **[vLLM](https://github.com/vllm-project/vllm)** — the inference server
   used inside the GPU OCR container.
 - **[jdeskew](https://github.com/phamquiluan/jdeskew)** — skew-correction

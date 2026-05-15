@@ -203,20 +203,20 @@ def markdown_to_html_table(markdown: str) -> str:
     return "".join(html_parts)
 
 
-_ONPREM_GPU_TRUTHY = {"1", "true", "yes", "on"}
+_LOCAL_GPU_TRUTHY = {"1", "true", "yes", "on"}
 
 
-def _onprem_gpu_enabled() -> bool:
-    return os.environ.get("ONPREM_GPU_ENABLED", "").lower() in _ONPREM_GPU_TRUTHY
+def _local_gpu_enabled() -> bool:
+    return os.environ.get("LOCAL_GPU_ENABLED", "").lower() in _LOCAL_GPU_TRUTHY
 
 
 def validate_ocr_model_availability(request: ParseRequest) -> None:
     """Reject ocr_model choices that the current environment can't serve."""
-    if request.ocr_model == "dotsocr-local" and not _onprem_gpu_enabled():
+    if request.ocr_model == "dotsocr-local" and not _local_gpu_enabled():
         raise RequestException(
             message=(
                 "ocr_model='dotsocr-local' requires a Tensorlake worker with GPU "
-                "(set ONPREM_GPU_ENABLED=true on an on-prem deployment, or run "
+                "(set LOCAL_GPU_ENABLED=true on a host with a local GPU, or run "
                 "with --local on a CUDA-equipped host). On Tensorlake Cloud, use "
                 "ocr_model='dotsocr-cloud' (Modal-hosted) instead."
             )

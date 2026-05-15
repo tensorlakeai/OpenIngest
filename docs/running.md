@@ -62,7 +62,7 @@ export GEMINI_API_KEY=...
 | `azure-di` | `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`, `AZURE_DOCUMENT_INTELLIGENCE_KEY` |
 | `textract` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME` |
 | `dotsocr-cloud` *(default)* | `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` |
-| `dotsocr-local` | Local CUDA GPU + `ONPREM_GPU_ENABLED=true` |
+| `dotsocr-local` | Local CUDA GPU + `LOCAL_GPU_ENABLED=true` |
 
 VLM enrichment and structured extraction additionally need one of: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`.
 
