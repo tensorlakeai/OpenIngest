@@ -112,7 +112,7 @@ Two ways to run — same `ParseRequest` payload, different runner:
 ### Local run (no deploy)
 
 ```bash
-git clone https://github.com/tensorlake/document-ai
+git clone https://github.com/tensorlakeai/document-ai
 cd document-ai
 pip install -e .
 
@@ -223,7 +223,7 @@ document-ai/
 
 - **License**: Apache-2.0
 - **Maintenance**: bug fixes and security patches, light feature work
-- **Issues**: [github.com/tensorlake/document-ai/issues](https://github.com/tensorlake/document-ai/issues)
+- **Issues**: [github.com/tensorlakeai/document-ai/issues](https://github.com/tensorlakeai/document-ai/issues)
 - **Security**: report to support@tensorlake.ai (see [`SECURITY.md`](SECURITY.md))
 - **Contributing**: see [`CONTRIBUTING.md`](CONTRIBUTING.md)
 

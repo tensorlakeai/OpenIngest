@@ -8,7 +8,7 @@ The deploy entry `src/tensorlake_docai/workflow.py` is **not** shipped via
 PyPI. Always direct users to clone, not `pip install git+...`:
 
 ```bash
-git clone https://github.com/tensorlake/document-ai
+git clone https://github.com/tensorlakeai/document-ai
 cd document-ai
 pip install -e .
 tl deploy src/tensorlake_docai/workflow.py

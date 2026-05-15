@@ -11,7 +11,7 @@ Clone (or fork) the repo — `tl deploy` needs `src/tensorlake_docai/workflow.py
 which isn't shipped via PyPI:
 
 ```bash
-git clone https://github.com/tensorlake/document-ai
+git clone https://github.com/tensorlakeai/document-ai
 cd document-ai
 pip install -e .
 ```

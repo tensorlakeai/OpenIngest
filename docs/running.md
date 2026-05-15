@@ -15,7 +15,7 @@ You can prototype with `--local`, then drop the flag once you have keys and a de
 ## 1. Install
 
 ```bash
-git clone https://github.com/tensorlake/document-ai
+git clone https://github.com/tensorlakeai/document-ai
 cd document-ai
 pip install -e .
 ```
