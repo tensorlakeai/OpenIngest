@@ -61,7 +61,7 @@ flowchart TD
     
     OCRSelect -->|gemini<br/>Google cloud| Gemini[FullPageGeminiTask<br/>Google Gemini VLM<br/>- Semantic tags<br/>- Tables/Figures<br/>- Native PDF support]
     
-    OCRSelect -->|dots-ocr<br/>Tensorlake GPU worker| DotsOCR[DotsOCRLocalGPUTask<br/>DotsOCR on Tensorlake GPU worker<br/>- Layout + Markdown<br/>- Two-stage Ovis figure OCR<br/>- Barcode detection]
+    OCRSelect -->|dots-ocr<br/>Tensorlake GPU worker| DotsOCR[DotsOCRTask<br/>DotsOCR on Tensorlake GPU worker<br/>- Layout + Markdown<br/>- Two-stage Ovis figure OCR<br/>- Barcode detection]
     
     %% Optional Header Correction
     Azure --> HeaderOpt{Header<br/>Correction?}

@@ -14,7 +14,7 @@ OCR_PROVIDERS = [
     ("tensorlake_docai.ocr.azure", "FullPageAzureTask"),
     ("tensorlake_docai.ocr.textract", "FullPageTextractTask"),
     ("tensorlake_docai.ocr.gemini", "FullPageGeminiTask"),
-    ("tensorlake_docai.ocr.dots_ocr_local_gpu", "DotsOCRLocalGPUTask"),
+    ("tensorlake_docai.ocr.dots_ocr", "DotsOCRTask"),
     ("tensorlake_docai.ocr.figure_ocr", "OvisFigureOCRTask"),
 ]
 

@@ -19,7 +19,6 @@ from tensorlake_docai.pipeline.routing import (
     file_convertor_should_go_to_output_formatter,
     file_convertor_should_go_to_vlm_extraction,
     file_convertor_should_go_to_structured_extraction,
-    validate_ocr_model_availability,
 )
 from tensorlake_docai.models.intermediate_objects import ParseResult
 from tensorlake_docai.models.layout_objects import (
@@ -33,7 +32,6 @@ SECRETS = [
     "AWS_ACCESS_KEY_ID",
     "AWS_SECRET_ACCESS_KEY",
     "AWS_REGION",
-    "LOCAL_GPU_ENABLED",
     # "AWS_SESSION_TOKEN", # only for local test
 ]
 
@@ -932,12 +930,10 @@ def normalize_file_type_and_upload(raw_request: dict) -> ParseResult | dict:
         f"DEBUG: raw_request file_bytes: {repr(raw_request.get('file_bytes', 'NOT_PROVIDED')[:50] if raw_request.get('file_bytes') else None)}"
     )
     print(f"DEBUG: raw_request form_filling: {repr(raw_request.get('form_filling'))}")
-    print(f"DEBUG: env LOCAL_GPU_ENABLED: {os.getenv('LOCAL_GPU_ENABLED')}")
 
     request = ParseRequest.model_validate(raw_request)
     print(f"DEBUG: request.form_filling: {repr(request.form_filling)}")
     print(f"DEBUG: request keys: {list(request.model_dump().keys())}")
-    validate_ocr_model_availability(request)
     converted_pdf_bytes = process_file_from_s3_or_url(request)
     print(f"DEBUG: request file_bytes: {len(request.file_bytes)}")
     try:
