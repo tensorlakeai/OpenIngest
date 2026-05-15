@@ -11,7 +11,7 @@ constraints (cost, latency, features, deployment model) and pass it via
 | `dots-ocr` | DotsOCR | converts | ✅ | ✅ | ✅ | ✅ | Tensorlake GPU worker (CUDA) |
 | `azure-di` *(default)* | Azure Document Intelligence | ✅ | ✅ | ✅ | — | — | Azure cloud |
 | `textract` | AWS Textract | ✅ | ✅ | ✅ | — | — | AWS cloud |
-| `gemini` | Google Gemini VLM | ✅ | ✅ | partial | — | ✅ | Google cloud |
+| `gemini` | Google Gemini VLM | ✅ | ✅ | partial | — | — | Google cloud |
 
 `dots-ocr` is only deployable on a CUDA-equipped host — either a
 Tensorlake deployment scheduled on the worker's `H100`/`A100-80GB` GPU
@@ -25,7 +25,7 @@ suggesting one of the cloud backends.
   table bboxes, no GPU required.
 - **Need signatures or async S3 jobs?** `textract`.
 - **VLM-style semantic OCR?** `gemini` — slower but reads context.
-- **Running on hardware you control?** `dots-ocr` keeps inference on
+- **Complex documents with local host VLM?** `dots-ocr` keeps inference on
   your own GPU and ships the serving optimizations in this repo (vLLM,
   two-stage Ovis figure OCR, masked-region retries).
 
