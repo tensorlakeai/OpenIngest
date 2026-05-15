@@ -72,7 +72,7 @@ def _parse_result(request: ParseRequest, elements: list[PageLayoutElement]) -> P
 
 @pytest.mark.parametrize("ocr_model", sorted(OCR_BACKENDS))
 def test_each_ocr_model_resolves_to_a_distinct_backend(ocr_model):
-    if ocr_model == "dotsocr-local":
+    if ocr_model == "dots-ocr":
         pytest.skip("dots backend requires vllm / CUDA — skip import resolution in CI")
     req = _pdf_request(ocr_model=ocr_model)
     assert routing.file_convertor_should_go_to_ocr(req)
@@ -81,7 +81,7 @@ def test_each_ocr_model_resolves_to_a_distinct_backend(ocr_model):
     other_classes = {
         resolve_ocr_backend(m)
         for m in OCR_BACKENDS
-        if m != ocr_model and m != "dotsocr-local"
+        if m != ocr_model and m != "dots-ocr"
     }
     assert backend_cls not in other_classes
 

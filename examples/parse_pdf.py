@@ -131,7 +131,7 @@ def main() -> None:
     core.add_argument(
         "--ocr-model",
         default="azure-di",
-        choices=["dotsocr-local", "azure-di", "textract", "gemini"],
+        choices=["dots-ocr", "azure-di", "textract", "gemini"],
         help="OCR backend (see docs/models.md). Default: azure-di.",
     )
     core.add_argument("--pages", type=int, nargs="*", help="Pages to parse (1-indexed)")

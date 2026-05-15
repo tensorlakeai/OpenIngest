@@ -33,7 +33,7 @@ Given a PDF, image, DOCX, or Office file, the workflow:
 
    | `ocr_model` | Provider | Best for |
    |-------------|----------|----------|
-   | `dotsocr-local` | [DotsOCR](https://github.com/rednote-hilab/dots.mocr) on a Tensorlake GPU worker | Complex documents on hardware you control; ships with our serving optimizations (vLLM, two-stage Ovis figure OCR, masked-region retries) |
+   | `dots-ocr` | [DotsOCR](https://github.com/rednote-hilab/dots.mocr) on a GPU worker | Complex documents on hardware you control; ships with our serving optimizations (vLLM, two-stage Ovis figure OCR, masked-region retries) |
    | `azure-di` *(default)* | [Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence) | Fast cloud OCR with cell-level table bboxes |
    | `textract` | [AWS Textract](https://aws.amazon.com/textract/) | Native PDF, signatures, async S3 jobs |
    | `gemini` | [Google Gemini](https://ai.google.dev/) VLM | VLM-powered semantic OCR |
@@ -126,7 +126,7 @@ Add `--draw-bboxes` to also write `debug/bbox_page_N.png` per page, with fragmen
 
 `TENSORLAKE_API_KEY` is **not** required for local runs.
 
-`--local` only changes where the workflow itself runs — it doesn't bypass external OCR backends. Each backend needs its own provider keys (`azure-di`, `textract`, `gemini`); `dotsocr-local` needs a CUDA-equipped host with `LOCAL_GPU_ENABLED=true` and `GPU_MODELS` set.
+`--local` only changes where the workflow itself runs — it doesn't bypass external OCR backends. Each backend needs its own provider keys (`azure-di`, `textract`, `gemini`); `dots-ocr` needs a CUDA-equipped host with `LOCAL_GPU_ENABLED=true` and `GPU_MODELS` set.
 
 ### Remote run
 
@@ -139,7 +139,7 @@ tl deploy src/tensorlake_docai/workflow.py
 python examples/parse_pdf.py --file my.pdf --ocr-model azure-di
 ```
 
-`tl deploy` packages every `@function()` in `src/tensorlake_docai/workflow.py` and ships it to Tensorlake's GPU/CPU pool — re-deploy when those source files change.
+`tl deploy` packages every `@function()` in `src/tensorlake_docai/workflow.py` and ships it to Tensorlake's pool — re-deploy when those source files change.
 
 For structured extraction (works in both modes):
 
@@ -159,7 +159,7 @@ The pipeline is provider-agnostic — supply only the keys for the backends you
 plan to use. The `.env.example` file groups them by feature:
 
 - **[Tensorlake](https://tensorlake.ai)** (required if you want a deployed application): `TENSORLAKE_API_KEY`
-- **[DotsOCR](https://github.com/rednote-hilab/dots.mocr) on a Tensorlake GPU worker** (`dotsocr-local`): no provider keys — set `LOCAL_GPU_ENABLED=true` and `GPU_MODELS=<pool>` (e.g. `A100-80GB:1`) on the worker. Weights (`rednote-hilab/dots.mocr` and `AIDC-AI/Ovis2.5-9B`) are pulled from Hugging Face Hub on first cold-start.
+- **[DotsOCR](https://github.com/rednote-hilab/dots.mocr) on a GPU worker** (`dots-ocr`): no provider keys — set `LOCAL_GPU_ENABLED=true` and `GPU_MODELS=<pool>` (e.g. `A100-40GB:1`) on the worker. Weights (`rednote-hilab/dots.mocr` and `AIDC-AI/Ovis2.5-9B`) are pulled from Hugging Face Hub on first cold-start.
 - **[Azure Document Intelligence](https://azure.microsoft.com/en-us/products/ai-services/ai-document-intelligence)** (`azure-di`): `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`, `AZURE_DOCUMENT_INTELLIGENCE_KEY`
 - **[AWS Textract](https://aws.amazon.com/textract/)** (`textract`): `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME`
 - **[Google Gemini](https://ai.google.dev/) VLM** (`gemini`): `GEMINI_API_KEY`
@@ -209,7 +209,7 @@ This pipeline stands on the shoulders of several open-source models and
 libraries. Credit and thanks to:
 
 - **[DotsOCR](https://github.com/rednote-hilab/dots.mocr)** (rednote-hilab) —
-  the layout + OCR model behind `dotsocr-local`. A small amount of
+  the layout + OCR model behind `dots-ocr`. A small amount of
   preprocessing and output-cleaning code is adapted from the upstream repo
   (see SPDX headers in `src/tensorlake_docai/ocr/` and
   `src/tensorlake_docai/postprocess/output_cleaner.py`).

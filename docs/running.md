@@ -62,7 +62,7 @@ export GEMINI_API_KEY=...
 | `gemini` | `GEMINI_API_KEY` |
 | `azure-di` *(default)* | `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`, `AZURE_DOCUMENT_INTELLIGENCE_KEY` |
 | `textract` | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET_NAME` |
-| `dotsocr-local` | CUDA GPU + `LOCAL_GPU_ENABLED=true` and `GPU_MODELS=<pool>` (e.g. `A100-80GB:1`) on the worker |
+| `dots-ocr` | CUDA GPU + `LOCAL_GPU_ENABLED=true` and `GPU_MODELS=<pool>` (e.g. `A100-80GB:1`) on the worker |
 
 VLM enrichment and structured extraction additionally need one of: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`.
 
@@ -72,9 +72,9 @@ Missing keys silently disable the dependent feature — the rest of the pipeline
 
 ---
 
-## 2b. Local GPU pipeline (`dotsocr-local`)
+## 2b. Local GPU pipeline (`dots-ocr`)
 
-`dotsocr-local` runs both DotsOCR (layout + OCR) and Ovis2.5-9B (figure OCR) on a CUDA GPU you control — either a `--local` Python process on a CUDA-equipped host, or a Tensorlake worker with a GPU pool attached.
+`dots-ocr` runs both DotsOCR (layout + OCR) and Ovis2.5-9B (figure OCR) on a CUDA GPU you control — either a `--local` Python process on a CUDA-equipped host, or a Tensorlake worker with a GPU pool attached.
 
 **Worker setup.** Set these env vars on the worker that owns the GPU:
 
@@ -83,7 +83,7 @@ LOCAL_GPU_ENABLED=true
 GPU_MODELS=A100-80GB:1            # whatever GPU pool the function should land on
 ```
 
-`validate_ocr_model_availability` in `pipeline/routing.py` rejects `dotsocr-local` requests upfront when `LOCAL_GPU_ENABLED` is not truthy — so misconfigurations fail fast instead of stalling on a CPU container.
+`validate_ocr_model_availability` in `pipeline/routing.py` rejects `dots-ocr` requests upfront when `LOCAL_GPU_ENABLED` is not truthy — so misconfigurations fail fast instead of stalling on a CPU container.
 
 **Model weights.** Both [rednote-hilab/dots.mocr](https://huggingface.co/rednote-hilab/dots.mocr) and [AIDC-AI/Ovis2.5-9B](https://huggingface.co/AIDC-AI/Ovis2.5-9B) are pulled from Hugging Face Hub on first cold-start (~25 GB). The container caches them on its ephemeral disk for the lifetime of that container; bump `min_containers=1` on the `@function(...)` decorator in `src/tensorlake_docai/ocr/dots_ocr_local_gpu.py` if you want to amortize the download.
 
@@ -106,7 +106,7 @@ What `--local` does:
 - External HTTP calls (Gemini, Azure, Textract, OpenAI, Anthropic) still happen for real — you just skip Tensorlake's cloud orchestrator.
 - `print(...)` and `breakpoint()` work normally; you see every routing decision in your terminal.
 - Single-process, single-machine — slow for large PDFs (>50 pages).
-- `dotsocr-local` runs in-process too; you need a CUDA GPU on the host and `LOCAL_GPU_ENABLED=true` exported in the same shell.
+- `dots-ocr` runs in-process too; you need a CUDA GPU on the host and `LOCAL_GPU_ENABLED=true` exported in the same shell.
 
 ---
 

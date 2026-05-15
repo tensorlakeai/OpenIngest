@@ -67,14 +67,14 @@ OCR_BACKENDS = {
 ```
 
 The dotted-path form keeps the import lazy, which matters for GPU-only
-backends (see how `dotsocr-local` is wired today — the heavy CUDA imports
+backends (see how `dots-ocr` is wired today — the heavy CUDA imports
 only fire when the registry actually resolves that entry).
 
 ### 3. Widen the `ocr_model` enum in [`pipeline/api.py`](../pipeline/api.py)
 
 ```python
 ocr_model: Optional[
-    Literal["dotsocr-local", "azure-di", "textract", "gemini", "dolphin"]
+    Literal["dots-ocr", "azure-di", "textract", "gemini", "dolphin"]
 ] = "azure-di"
 ```
 
@@ -112,7 +112,7 @@ layout instead of just the request flags.
 
 ## Hosting concerns
 
-The shipped `dotsocr-local` backend needs a CUDA worker. The reference
+The shipped `dots-ocr` backend needs a CUDA worker. The reference
 deployment is CPU-only, so `validate_ocr_model_availability` in
 [`pipeline/routing.py`](../pipeline/routing.py) rejects that model unless
 `LOCAL_GPU_ENABLED=true` is set in the worker environment. If your new

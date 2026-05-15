@@ -201,10 +201,10 @@ def _local_gpu_enabled() -> bool:
 
 def validate_ocr_model_availability(request: ParseRequest) -> None:
     """Reject ocr_model choices that the current environment can't serve."""
-    if request.ocr_model == "dotsocr-local" and not _local_gpu_enabled():
+    if request.ocr_model == "dots-ocr" and not _local_gpu_enabled():
         raise RequestException(
             message=(
-                "ocr_model='dotsocr-local' requires a Tensorlake worker with GPU "
+                "ocr_model='dots-ocr' requires a Tensorlake worker with GPU "
                 "(set LOCAL_GPU_ENABLED=true on a host with a local GPU, or run "
                 "with --local on a CUDA-equipped host). Otherwise pick a cloud "
                 "OCR backend: 'azure-di', 'textract', or 'gemini'."

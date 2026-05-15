@@ -7,7 +7,7 @@ from tensorlake_docai.ocr import OCR_BACKENDS, DEFAULT_OCR_MODEL
 
 def test_supported_models():
     assert set(OCR_BACKENDS) == {
-        "dotsocr-local",
+        "dots-ocr",
         "azure-di",
         "textract",
         "gemini",
@@ -26,7 +26,7 @@ def test_backend_class_paths_stable():
     assert OCR_BACKENDS["textract"] == "tensorlake_docai.ocr.textract.FullPageTextractTask"
     assert OCR_BACKENDS["gemini"] == "tensorlake_docai.ocr.gemini.FullPageGeminiTask"
     assert (
-        OCR_BACKENDS["dotsocr-local"]
+        OCR_BACKENDS["dots-ocr"]
         == "tensorlake_docai.ocr.dots_ocr_local_gpu.DotsOCRLocalGPUTask"
     )
 

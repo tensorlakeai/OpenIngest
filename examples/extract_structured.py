@@ -74,7 +74,7 @@ def main() -> None:
     parser.add_argument(
         "--ocr-model",
         default="azure-di",
-        choices=["dotsocr-local", "azure-di", "textract", "gemini"],
+        choices=["dots-ocr", "azure-di", "textract", "gemini"],
     )
     parser.add_argument(
         "--model-provider",

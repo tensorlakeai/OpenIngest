@@ -66,7 +66,7 @@ tl secrets set AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... \
                 AWS_REGION=us-east-1 S3_BUCKET_NAME=...
 tl secrets set GEMINI_API_KEY=...
 
-tl secrets list             # verify (values are hidden)
+tl secrets ls             # verify (values are hidden)
 tl secrets unset NAME       # remove
 ```
 

@@ -444,7 +444,7 @@ class DotsOCRLocalGPUTask(BatchProcessor):
         if GPU_MODELS is None:
             raise RequestException(
                 message=(
-                    "ocr_model='dotsocr-local' requires GPU_MODELS to be configured on the "
+                    "ocr_model='dots-ocr' requires GPU_MODELS to be configured on the "
                     "worker. Set GPU_MODELS (e.g. 'A100-80GB:1') in the deployment env, or "
                     "pick a cloud OCR backend (azure-di, textract, gemini)."
                 )

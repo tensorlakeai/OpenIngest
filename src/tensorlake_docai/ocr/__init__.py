@@ -16,7 +16,7 @@ OCR_BACKENDS: dict[str, str] = {
     "azure-di": "tensorlake_docai.ocr.azure.FullPageAzureTask",
     "textract": "tensorlake_docai.ocr.textract.FullPageTextractTask",
     "gemini": "tensorlake_docai.ocr.gemini.FullPageGeminiTask",
-    "dotsocr-local": "tensorlake_docai.ocr.dots_ocr_local_gpu.DotsOCRLocalGPUTask",
+    "dots-ocr": "tensorlake_docai.ocr.dots_ocr_local_gpu.DotsOCRLocalGPUTask",
 }
 
 DEFAULT_OCR_MODEL = "azure-di"
