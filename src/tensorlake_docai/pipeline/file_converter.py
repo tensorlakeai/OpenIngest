@@ -416,7 +416,7 @@ def convert_to_pdf(file_path: Path) -> Path:
     except Exception as e:
         print(f"DEBUG: Unexpected error during PDF conversion: {e}")
         raise RequestException(
-            message="Document processing failed during ingestion. Unable to convert to PDF file from the source file. Please try again or contact TensorLake support with the trace ID of the job. Error: "
+            message="Document processing failed during ingestion. Unable to convert to PDF file from the source file. Please try again or contact Tensorlake support with the trace ID of the job. Error: "
             + str(e)
         )
 
@@ -530,7 +530,7 @@ def extract_p7m_content(file_bytes: bytes) -> bytes:
         )
     except FileNotFoundError:
         raise RequestException(
-            message="OpenSSL not found. Unable to process P7M files. Please contact TensorLake support."
+            message="OpenSSL not found. Unable to process P7M files. Please contact Tensorlake support."
         )
     except Exception as e:
         print(f"DEBUG: Failed to extract P7M content: {e}")
@@ -588,7 +588,7 @@ def convert_doc_to_docx(file_path: Path) -> Path:
     except Exception as e:
         print(f"DEBUG: Unexpected error during DOC to DOCX conversion: {e}")
         raise RequestException(
-            message="Document processing failed during DOC to DOCX conversion. Please try again or contact TensorLake support with the trace ID of the job. Error: "
+            message="Document processing failed during DOC to DOCX conversion. Please try again or contact Tensorlake support with the trace ID of the job. Error: "
             + str(e)
         )
 
@@ -953,8 +953,6 @@ def normalize_file_type_and_upload(raw_request: dict) -> ParseResult | dict:
 
     # Validate that page_classes isn't used without page classification being enabled
     se_requests = request.structured_extraction_requests or []
-    if request.structured_extraction:
-        se_requests = se_requests + [request.structured_extraction]
     for se_req in se_requests:
         if se_req.page_classes and not request.page_classification_request:
             raise RequestException(

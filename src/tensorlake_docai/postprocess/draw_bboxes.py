@@ -230,27 +230,21 @@ def visualize_citation_bboxes(
     structured_pages = []
 
     # Check if structured_data exists at document level
-    if hasattr(parsed_document, "structured_data") and parsed_document.structured_data:
-        if (
-            hasattr(parsed_document.structured_data, "pages")
-            and parsed_document.structured_data.pages
-        ):
-            structured_pages = parsed_document.structured_data.pages
-            # Check for citations in any page
-            for page_data in structured_pages:
-                if hasattr(page_data, "data") and page_data.data:
-                    data_dict = (
-                        page_data.data
-                        if isinstance(page_data.data, dict)
-                        else (
-                            page_data.data.model_dump()
-                            if hasattr(page_data.data, "model_dump")
-                            else {}
-                        )
+    if parsed_document.structured_data:
+        structured_pages = parsed_document.structured_data
+        # Check for citations in any page
+        for page_data in structured_pages:
+            if page_data.data:
+                data_dict = (
+                    page_data.data
+                    if isinstance(page_data.data, dict)
+                    else (
+                        page_data.data.model_dump() if hasattr(page_data.data, "model_dump") else {}
                     )
-                    if _has_citations(data_dict):
-                        has_citations = True
-                        break
+                )
+                if _has_citations(data_dict):
+                    has_citations = True
+                    break
 
     if not has_citations:
         print("No citations found in structured extraction results")

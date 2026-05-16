@@ -194,10 +194,6 @@ class StructuredData(BaseModel):
     schema_name: Optional[str] = None
 
 
-class StructuredDataByPage(BaseModel):
-    pages: List[StructuredData]
-
-
 class Chunk(BaseModel):
     content: str
     page_number: int  # For backward compatibility - the starting page
@@ -235,9 +231,7 @@ class ParsedDocument(BaseModel):
     pages: Optional[List[Page]] = None
     chunks: List[Chunk]
     merged_tables: Optional[List[MergedTable]] = None
-    # For v1, we are returning a single StructuredDataByPage object.
-    # For v2, we are returning a dictionary of schema names to lists of StructuredData.
-    structured_data: Optional[Union[StructuredDataByPage, List[StructuredData]]] = None
+    structured_data: Optional[List[StructuredData]] = None
     total_pages: Optional[int] = None
     page_classes: Optional[List[PageClass]] = None
     docx_converted_pdf_base64: Optional[str] = None  # For DOCX files converted to PDF
@@ -360,9 +354,6 @@ class ParseRequest(BaseModel):
     table_parsing_strategy: Optional[Literal["tsr", "vlm"]] = "vlm"
     table_output_mode: Optional[Literal["html", "json", "markdown"]] = "markdown"
     ocr_model: Optional[Literal["dots-ocr", "azure-di", "textract", "gemini"]] = "azure-di"
-    structured_extraction: Optional[StructuredExtractionRequest] = (
-        None  # For backward compatibility
-    )
     page_classification_request: Optional[ClassificationRequest] = None
     structured_extraction_requests: Optional[List[StructuredExtractionRequest]] = None
     disable_layout_detection: Optional[bool] = False

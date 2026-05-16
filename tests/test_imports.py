@@ -30,7 +30,6 @@ def test_pipeline_modules_importable():
         "tensorlake_docai.pipeline.api",
         "tensorlake_docai.pipeline.file_converter",
         "tensorlake_docai.pipeline.routing",
-        "tensorlake_docai.workflow",
         "tensorlake_docai.pipeline.output_formatter",
         "tensorlake_docai.models.intermediate_objects",
         "tensorlake_docai.models.layout_objects",

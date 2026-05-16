@@ -218,7 +218,7 @@ class FullPageGeminiTask:  # type: ignore
         if not self._gemini_api_key:
             print("Gemini API key missing")
             raise RequestException(
-                message="Gemini OCR service temporarily unavailable. Please contact TensorLake support with the trace ID of the job."
+                message="Gemini OCR service temporarily unavailable. Please contact Tensorlake support with the trace ID of the job."
             )
 
     async def _process_pdf(self, parse_result: ParseResult) -> None:

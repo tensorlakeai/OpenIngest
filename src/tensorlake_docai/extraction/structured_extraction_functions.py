@@ -1226,7 +1226,7 @@ class StructuredExtraction:
             except json.JSONDecodeError as e:
                 print(f"error decoding JSON: {e}\n\n")
                 raise RequestException(
-                    message="Data extraction failed. Please try again or contact TensorLake support with the trace ID of the job."
+                    message="Data extraction failed. Please try again or contact Tensorlake support with the trace ID of the job."
                 )
 
         async def parse_all_pages():
@@ -1307,14 +1307,7 @@ class StructuredExtraction:
             print("VLM outputs detected, skipping LLM extraction")
             return format_final_output(result)
 
-        # Determine request format and collect extraction requests
-        v1_request = bool(result.request.structured_extraction)
-        structured_extraction_requests = []
-
-        if v1_request and result.request.structured_extraction:
-            structured_extraction_requests = [result.request.structured_extraction]
-        elif result.request.structured_extraction_requests:
-            structured_extraction_requests = result.request.structured_extraction_requests
+        structured_extraction_requests = result.request.structured_extraction_requests or []
 
         # If no structured extraction requests, return as-is
         if not structured_extraction_requests:
@@ -1346,19 +1339,9 @@ class StructuredExtraction:
                     page_layouts = [page for page in result.document_layout.pages]
                     page_numbers = [page.page_number for page in page_layouts]
 
-                # Determine chunking strategy
-                # V1: Use top-level chunk_strategy
-                # V2: Use chunking_strategy from StructuredExtractionRequest
-                if v1_request:
-                    # V1: Use top-level chunk_strategy
-                    chunking_strategy = result.request.chunk_strategy
-                    start_patterns = None
-                    end_patterns = None
-                else:
-                    # V2: Use chunking_strategy from StructuredExtractionRequest
-                    chunking_strategy, start_patterns, end_patterns = extract_chunking_info(
-                        structured_extraction_request.chunking_strategy
-                    )
+                chunking_strategy, start_patterns, end_patterns = extract_chunking_info(
+                    structured_extraction_request.chunking_strategy
+                )
 
                 # Get pages for document-level chunking
                 merged_tables = (
@@ -1432,14 +1415,9 @@ class StructuredExtraction:
                     # Multiple pages: ((page1, page2, ...), chunk_index)
                     page_key = (tuple(data.page_numbers), chunk_idx)
 
-                if v1_request:
-                    # V1 format: store as JSON string
-                    result.structured_outputs_by_page[page_key] = json.dumps(data.data)
-                else:
-                    # V2 format: store as dict with schema name
-                    if page_key not in result.structured_outputs_by_page:
-                        result.structured_outputs_by_page[page_key] = {}
-                    result.structured_outputs_by_page[page_key][data.schema_name] = data.data
+                if page_key not in result.structured_outputs_by_page:
+                    result.structured_outputs_by_page[page_key] = {}
+                result.structured_outputs_by_page[page_key][data.schema_name] = data.data
 
         # Update token usage in result
         if not result.usage:

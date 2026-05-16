@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tensorlake-docai"
 version = "0.1.0"
-description = "Open-source document understanding pipeline: OCR, layout, VLM enrichment, and structured extraction. Runs as a Tensorlake workflow."
+description = "Open Ingest: open-source document ingestion pipeline — OCR, layout, VLM enrichment, and structured extraction. Runs as a Tensorlake workflow."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }

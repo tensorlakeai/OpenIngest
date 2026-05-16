@@ -242,7 +242,7 @@ def handle_processing_error(
     # Quota / usage limits
     elif "quota" in error_str or "usage limit" in error_str:
         print("📊 Detected: API quota exceeded")
-        return "Service usage limit reached. Please contact TensorLake support with the trace ID of the job."
+        return "Service usage limit reached. Please contact Tensorlake support with the trace ID of the job."
 
     # Timeout issues
     elif "timeout" in error_str or "timed out" in error_str:
@@ -250,7 +250,7 @@ def handle_processing_error(
         if service_type == "document":
             return "Document processing timed out. For large documents, please try processing fewer pages at once."
         else:
-            return "Processing timed out. Please try again or contact TensorLake support."
+            return "Processing timed out. Please try again or contact Tensorlake support."
 
     # Authentication / credential errors
     elif any(
@@ -258,7 +258,7 @@ def handle_processing_error(
         for term in ["credentials", "unauthorized", "access denied", "authentication", "403", "401"]
     ):
         print("📊 Detected: Authentication/credential issue")
-        return "Service temporarily unavailable due to authentication error. Please contact TensorLake support with the trace ID of the job."
+        return "Service temporarily unavailable due to authentication error. Please contact Tensorlake support with the trace ID of the job."
 
     # File corruption / format issues
     elif any(
@@ -283,14 +283,14 @@ def handle_processing_error(
     elif any(term in error_str for term in ["memory", "out of memory", "too large", "file size"]):
         print("📊 Detected: Memory/resource issue")
         if service_type == "document":
-            return "Document too large to process. Please try processing fewer pages at once or contact TensorLake support."
+            return "Document too large to process. Please try processing fewer pages at once or contact Tensorlake support."
         else:
-            return "File too large to process. Please try with a smaller file or contact TensorLake support."
+            return "File too large to process. Please try with a smaller file or contact Tensorlake support."
 
     # Generic processing errors
     else:
         print("📊 Detected: General processing error")
-        return f"{service_type.title()} processing failed. Please try again or contact TensorLake support with the trace ID of the job."
+        return f"{service_type.title()} processing failed. Please try again or contact Tensorlake support with the trace ID of the job."
 
 
 def download_file(request: ParseRequest) -> FileData:
@@ -458,7 +458,6 @@ def file_convertor_should_go_to_output_formatter(request) -> bool:
     """Text files with no structured extraction or page classification go directly to OutputFormatter"""
     return (
         request.mime_type.startswith("text/")
-        and not request.structured_extraction
         and not request.structured_extraction_requests
         and not request.page_classification_request
     )
@@ -476,9 +475,7 @@ def file_convertor_should_go_to_vlm_extraction(request) -> bool:
 
 def file_convertor_should_go_to_structured_extraction(request) -> bool:
     """Text files with structured extraction but no VLM tasks"""
-    has_structured_extraction = request.structured_extraction or (
-        request.structured_extraction_requests and len(request.structured_extraction_requests) > 0
-    )
+    has_structured_extraction = bool(request.structured_extraction_requests)
 
     # Don't go directly to structured extraction if VLM tasks (like page classification) are needed first
     has_vlm_tasks = file_convertor_should_go_to_vlm_extraction(request)
@@ -497,8 +494,7 @@ def file_convertor_should_go_to_ocr(request) -> bool:
 def ocr_should_go_to_output_formatter(request) -> bool:
     """Go to OutputFormatter if no further processing needed"""
     return not (
-        request.structured_extraction
-        or request.structured_extraction_requests
+        request.structured_extraction_requests
         or request.figure_summarization
         or request.figure_grounding
         or request.chart_extraction
@@ -621,8 +617,7 @@ def dots_ocr_should_go_to_output_formatter(request, parse_result: ParseResult) -
         parse_result
     )
     return not (
-        request.structured_extraction
-        or request.structured_extraction_requests
+        request.structured_extraction_requests
         or (request.figure_summarization and has_figure)
         or (request.table_summarization and has_table)
         or (request.table_cell_grounding and has_table)
@@ -676,9 +671,7 @@ def dots_ocr_should_go_to_vlm_extraction(request, parse_result: ParseResult) -> 
 
 def ocr_should_go_to_structured_extraction(request, parse_result: ParseResult) -> bool:
     """Go to StructuredExtraction if SE needed but no VLM tasks"""
-    has_structured_extraction = request.structured_extraction or (
-        request.structured_extraction_requests and len(request.structured_extraction_requests) > 0
-    )
+    has_structured_extraction = bool(request.structured_extraction_requests)
 
     has_vlm_tasks = ocr_should_go_to_vlm_extraction(request, parse_result)
 
@@ -687,9 +680,7 @@ def ocr_should_go_to_structured_extraction(request, parse_result: ParseResult) -
 
 def dots_ocr_should_go_to_structured_extraction(request, parse_result: ParseResult) -> bool:
     """Go to StructuredExtraction if SE needed but no VLM tasks"""
-    has_structured_extraction = request.structured_extraction or (
-        request.structured_extraction_requests and len(request.structured_extraction_requests) > 0
-    )
+    has_structured_extraction = bool(request.structured_extraction_requests)
 
     has_vlm_tasks = dots_ocr_should_go_to_vlm_extraction(request, parse_result)
 
@@ -699,41 +690,24 @@ def dots_ocr_should_go_to_structured_extraction(request, parse_result: ParseResu
 # VLM_EXTRACTION NODE ROUTING
 def vlm_extraction_should_go_to_output_formatter(request) -> bool:
     """Go to OutputFormatter if no structured extraction needed"""
-    return not (
-        request.structured_extraction
-        or (
-            request.structured_extraction_requests
-            and len(request.structured_extraction_requests) > 0
-        )
-    )
+    return not request.structured_extraction_requests
 
 
 def vlm_extraction_should_go_to_structured_extraction(request) -> bool:
     """Go to StructuredExtraction if SE needed and skip_ocr is false"""
-    has_structured_extraction = request.structured_extraction or (
-        request.structured_extraction_requests and len(request.structured_extraction_requests) > 0
-    )
-
-    return has_structured_extraction and not should_skip_ocr(request)
+    return bool(request.structured_extraction_requests) and not should_skip_ocr(request)
 
 
 # HELPER FUNCTIONS
+def skip_ocr_requests(request):
+    """Return the subset of structured_extraction_requests with skip_ocr=True."""
+    return [req for req in (request.structured_extraction_requests or []) if req.skip_ocr]
+
+
 def should_skip_ocr(request) -> bool:
-    """Determine if OCR should be skipped based on skip_ocr flags"""
-    if (
-        request.structured_extraction
-        and hasattr(request.structured_extraction, "skip_ocr")
-        and request.structured_extraction.skip_ocr
-    ):
-        return True
-
-    if request.structured_extraction_requests and len(request.structured_extraction_requests) > 0:
-        return all(
-            hasattr(req, "skip_ocr") and req.skip_ocr
-            for req in request.structured_extraction_requests
-        )
-
-    return False
+    """OCR is skipped only when every structured-extraction request opts out of OCR."""
+    reqs = request.structured_extraction_requests or []
+    return bool(reqs) and all(req.skip_ocr for req in reqs)
 
 
 def pil_image_to_base64(image) -> str:
