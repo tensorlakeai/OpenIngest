@@ -10,6 +10,16 @@ This codebase has been in production for over a year, processing documents for T
 
 Open Ingest is also the reference implementation for ingestion projects using Tensorlake's Orchestration engine: if you want to see how durable execution, microVM sandboxing, and S3-backed coordination compose into a real production system, the code is here.
 
+**Works out of the box** — point it at a PDF, get back layout-aware markdown, tables, and structured data. Pick an OCR backend, supply a key, you're done.
+
+**And every layer is swappable** if you want to go further:
+
+- **BYO OCR** — 4 backends ship (DotsOCR, Azure DI, Textract, Gemini); register your own in `src/tensorlake_docai/ocr/`.
+- **BYO LLM** — provider-agnostic; supply only the keys for what you use (OpenAI, Anthropic, Gemini).
+- **BYO schema** — Pydantic `BaseModel` or JSON Schema for structured extraction with citations.
+- **Forkable stages** — table merging, VLM enrichment, page classification, structured extraction are all standalone `@function()`s you can swap or extend.
+- **`--local` for hacking, `tl deploy` for production** — same `ParseRequest`, two runners.
+
 ---
 
 ## What it does
