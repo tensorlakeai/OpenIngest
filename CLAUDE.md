@@ -4,22 +4,29 @@ Project conventions for AI assistants working in this repo.
 
 ## Deployment
 
-The deploy entry `src/tensorlake_docai/workflow.py` is **not** shipped via
+The deploy entry `src/workflow.py` is **not** shipped via
 PyPI. Always direct users to clone, not `pip install git+...`:
 
 ```bash
 git clone https://github.com/tensorlakeai/document-ai
 cd document-ai
 pip install -e .
-tl deploy src/tensorlake_docai/workflow.py
+tl deploy src/workflow.py
 ```
 
-The entry file must live at the package root (`src/tensorlake_docai/`)
-so that every `@function()`/`@application()` source file resolves to a
-path under the same directory tree. Sub-packages (`pipeline/`, `ocr/`,
-`vlm/`, …) are fine — the SDK's check is recursive (`import_file_path.
-startswith(code_dir_path)`). It only rejects functions defined *outside*
-that root, so don't move `workflow.py` into a sibling `deploy/` folder.
+The entry file must sit ONE LEVEL ABOVE the `tensorlake_docai/` package
+(i.e. at `src/workflow.py`, **not** inside `src/tensorlake_docai/`).
+`tl deploy` ships the directory containing the entry file as the zip
+root, so placing `workflow.py` at `src/` keeps `tensorlake_docai/` as
+a sibling and preserves the package name inside the executor — without
+that, absolute imports like `from tensorlake_docai.vlm.cloud import ...`
+inside bundled submodules fail with `ModuleNotFoundError`.
+
+The SDK's recursive check (`import_file_path.startswith(code_dir_path)`)
+still requires every `@function()`/`@application()` source file to live
+under the entry file's directory; `src/` satisfies that because all
+functions are defined inside `src/tensorlake_docai/...`. Don't move
+`workflow.py` into an unrelated sibling folder.
 
 ## Contributions
 

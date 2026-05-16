@@ -135,11 +135,11 @@ cp .env.example .env
 $EDITOR .env                   # add TENSORLAKE_API_KEY + provider keys you'll use
 set -a; source .env; set +a
 
-tl deploy src/tensorlake_docai/workflow.py
+tl deploy src/workflow.py
 python examples/parse_pdf.py --file my.pdf --ocr-model azure-di
 ```
 
-`tl deploy` packages every `@function()` in `src/tensorlake_docai/workflow.py` and ships it to Tensorlake's pool — re-deploy when those source files change.
+`tl deploy` packages every `@function()` in `src/workflow.py` and ships it to Tensorlake's pool — re-deploy when those source files change.
 
 For structured extraction (works in both modes):
 
@@ -201,17 +201,18 @@ all live in `src/tensorlake_docai/ocr/dots_ocr.py` and `figure_ocr.py`.
 ```
 document-ai/
 ├── examples/                    # parse_pdf.py, extract_structured.py
-├── src/tensorlake_docai/
-│   ├── workflow.py              # `tl deploy` entrypoint (imports all tasks)
-│   ├── pipeline/                # file_converter, routing, output_formatter, api
-│   ├── ocr/                     # azure, textract, gemini, dots_ocr_*, figure_ocr
-│   ├── vlm/                     # cloud VLM summarization, grounding, chart extraction
-│   ├── extraction/              # structured extraction + chunking + schemas
-│   ├── tables/                  # cross-page merging, cell grounding, correction
-│   ├── postprocess/             # header correction, formatter, output cleaner
-│   ├── models/                  # ParseResult, PageLayout, etc.
-│   ├── providers/               # LLM client wrappers
-│   └── prompts/                 # prompt templates
+├── src/
+│   ├── workflow.py              # `tl deploy` entrypoint — must sit one level above the package
+│   └── tensorlake_docai/
+│       ├── pipeline/            # file_converter, routing, output_formatter, api
+│       ├── ocr/                 # azure, textract, gemini, dots_ocr_*, figure_ocr
+│       ├── vlm/                 # cloud VLM summarization, grounding, chart extraction
+│       ├── extraction/          # structured extraction + chunking + schemas
+│       ├── tables/              # cross-page merging, cell grounding, correction
+│       ├── postprocess/         # header correction, formatter, output cleaner
+│       ├── models/              # ParseResult, PageLayout, etc.
+│       ├── providers/           # LLM client wrappers
+│       └── prompts/             # prompt templates
 ├── docs/                        # pipeline.md, models.md, running.md, deployment.md
 ├── pyproject.toml
 └── .env.example
