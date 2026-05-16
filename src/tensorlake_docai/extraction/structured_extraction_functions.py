@@ -265,6 +265,9 @@ def extract_chunking_info(partition_strategy):
 
 
 SECRETS = [
+    "GEMINI_API_KEY",
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
     "AWS_ACCESS_KEY_ID",
     "AWS_SECRET_ACCESS_KEY",
     "AWS_REGION",
@@ -770,9 +773,6 @@ class StructuredExtraction:
         prompt: Optional[str] = None,
     ) -> ModelResponse:
 
-        # Note tensorlake and gpt-4o-mini are using the same code path. Update when we move to a custom model
-        # for `tensorlake`.
-
         if prompt:
             if json_schema is not None:
                 prompt = f"{prompt}\n\n{json_schema}\n\n{text}\n\nRespond in valid JSON."
@@ -786,7 +786,7 @@ class StructuredExtraction:
                     message="Json schema should not be None if prompt is not provided"
                 )
 
-            if model_provider == "gpt-4o-mini" or model_provider == "tensorlake":
+            if model_provider == "openai":
                 prompt = EXTRACT_PROMPT_OAI_STRICT_JSON_ADHERENCE.format(text=text)
             else:
                 prompt = EXTRACT_PROMPT.format(json_schema=json_schema, text=text)
@@ -798,7 +798,7 @@ class StructuredExtraction:
         retries = 3
         for attempt in range(retries):
             try:
-                if model_provider == "gpt-4o-mini" or model_provider == "tensorlake":
+                if model_provider == "openai":
                     # Recreate OAI client for each request to workaround
                     # https://github.com/openai/openai-python/issues/1254
                     oai_client, model_name = get_openai_client_and_model(
@@ -812,8 +812,7 @@ class StructuredExtraction:
                             json_schema=json_schema,
                             model_name=model_name,
                         )
-                # TODO: Change this model name to `sonnet`
-                elif model_provider == "claude-3-5-sonnet-latest":
+                elif model_provider == "anthropic":
                     return await self._make_anthropic_request(
                         SYSTEM_PROMPT, sonnet_prompt, json_schema
                     )
@@ -1046,7 +1045,7 @@ class StructuredExtraction:
             json_schema = self.citation_handler.inline_refs_for_response_format(json_schema)
 
         # Enrich schema for Anthropic to reduce optional parameters
-        if model_provider == "claude-3-5-sonnet-latest" and json_schema:
+        if model_provider == "anthropic" and json_schema:
             json_schema = self._enrich_schema_for_anthropic(json_schema)
 
         async def async_task(chunk_number, parsed_chunk, json_schema, prompt):
@@ -1472,7 +1471,7 @@ if __name__ == "__main__":
             ),
         ],
         json_schema=json_schema,
-        model_provider="tensorlake",
+        model_provider="openai",
     )
 
     print("=" * 100)

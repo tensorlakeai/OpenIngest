@@ -19,6 +19,7 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 from tensorlake.applications import run_local_application, run_remote_application
 
+from tensorlake_docai.extraction.schema_collections import BankStatement, Receipt
 from tensorlake_docai.pipeline.api import (
     ParsedDocument,
     ParseRequest,
@@ -56,6 +57,8 @@ class Customer(BaseModel):
 SCHEMA_REGISTRY: dict[str, type[BaseModel]] = {
     "Invoice": Invoice,
     "Customer": Customer,
+    "BankStatement": BankStatement,
+    "Receipt": Receipt,
 }
 
 
@@ -79,7 +82,8 @@ def main() -> None:
     parser.add_argument(
         "--model-provider",
         default="openai",
-        help="LLM provider for extraction: openai | anthropic | gemini | tensorlake",
+        choices=["openai", "anthropic", "gemini"],
+        help="LLM provider for extraction",
     )
     parser.add_argument(
         "--chunk-strategy",

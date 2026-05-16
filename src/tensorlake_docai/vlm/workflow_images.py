@@ -28,6 +28,7 @@ structured_extraction_image = (
     .run(f"pip install '{PYDANTIC_PIN}' markdownify")  # Data validation + markdown output
     .run("pip install requests boto3")  # File download + S3 access
     .run("pip install tiktoken==0.11.0 beautifulsoup4==4.13.4")
+    .run("pip install pillow")  # imported by providers.model_provider_utils
     .run("pip cache purge")
 )
 
