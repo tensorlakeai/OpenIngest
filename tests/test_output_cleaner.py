@@ -164,9 +164,11 @@ def test_clean_string_fallback_extracts_dicts_from_broken_json(cleaner):
         '{"bbox": [2, 2, 3, 3], "category": "Text", "text": "b"}, !!!garbage!!!]'
     )
     result = cleaner.clean_string_data(broken, case_id=1)
-    # Either fully succeeds via cleanup or via fallback dict extraction.
-    assert len(result.cleaned_data) >= 1
-    assert all("bbox" in d for d in result.cleaned_data)
+    assert result.success is True
+    assert result.cleaned_data == [
+        {"bbox": [0, 0, 1, 1], "category": "Text", "text": "a"},
+        {"bbox": [2, 2, 3, 3], "category": "Text", "text": "b"},
+    ]
 
 
 # --- _extract_outermost_json_array ----------------------------------------

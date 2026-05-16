@@ -114,7 +114,7 @@ def test_infer_cell_type():
     assert infer_cell_type("Alice") == "text"
 
 
-def test_get_table_column_types_mixed():
+def test_get_table_column_types_counts_headers_as_text():
     html = (
         "<table>"
         "<tr><td>Name</td><td>Age</td><td>Salary</td></tr>"
@@ -123,9 +123,18 @@ def test_get_table_column_types_mixed():
         "</table>"
     )
     types = get_table_column_types(html, rows_to_check=3, from_start=True)
-    assert len(types) == 3
-    # Column 0 has the header word "Name" + names; column 1 has number-only data
-    # mixed with header "Age". When the header counts, dominant type for col 1 may
-    # become "text" too — we only assert the salary column is numeric/text-shaped.
-    assert types[0] == "text"
-    assert types[2] in {"text", "number"}
+    assert types == ["text", "text", "text"]
+
+
+def test_get_table_column_types_detects_numeric_data_without_headers():
+    html = (
+        "<table>"
+        "<tr><td>Alice</td><td>30</td><td>$50,000</td></tr>"
+        "<tr><td>Bob</td><td>25</td><td>$60,000</td></tr>"
+        "</table>"
+    )
+    assert get_table_column_types(html, rows_to_check=2, from_start=True) == [
+        "text",
+        "number",
+        "number",
+    ]
