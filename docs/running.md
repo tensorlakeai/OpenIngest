@@ -173,7 +173,40 @@ python examples/extract_structured.py \
     --local
 ```
 
-The bundled `Invoice` and `Customer` Pydantic schemas live at the top of that file — drop your own `BaseModel` in and add it to `SCHEMA_REGISTRY`.
+**Bringing your own schema.** You do **not** need to edit anything inside the
+`tensorlake_docai` package, and a new schema does **not** require `tl deploy` —
+the schema is serialized into the request as a JSON string, so remote workers
+see it without ever importing your Pydantic class. Re-deploys are only needed
+when you change code under `src/tensorlake_docai/`.
+
+Define a Pydantic `BaseModel` in your own code and pass its JSON schema to
+`StructuredExtractionRequest`:
+
+```python
+import json
+from pydantic import BaseModel, Field
+from tensorlake_docai.pipeline.api import ParseRequest, StructuredExtractionRequest
+
+class MyReceipt(BaseModel):
+    store: str | None = Field(None, description="Store name")
+    receipt_date: str | None = Field(None, description="Date on the receipt")
+    total: float | None = Field(None, description="Grand total")
+
+se_req = StructuredExtractionRequest(
+    json_schema=json.dumps(MyReceipt.model_json_schema()),
+    schema_name="MyReceipt",
+    model_provider="openai",          # or "anthropic" | "gemini"
+)
+req = ParseRequest(file_url="s3://...", structured_extraction_requests=[se_req])
+```
+
+The script `examples/extract_structured.py` shows the same wiring end-to-end. It
+defines `Invoice` and `Customer` locally, and imports `BankStatement` and
+`Receipt` from `tensorlake_docai.extraction.schema_collections` (a sample
+collection bundled with the SDK) — both patterns are valid. To try the example
+with your own model, add the class to `SCHEMA_REGISTRY` in that file so
+`--schema YourName` can find it; for production use, just pass your model into
+`StructuredExtractionRequest` directly as shown above.
 
 `--skip-ocr` routes straight from `FILE_CONVERTOR → VLMExtractionTask`, skipping OCR entirely. Useful for screenshots and forms with poor OCR signal.
 

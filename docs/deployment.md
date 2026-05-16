@@ -228,6 +228,45 @@ curl https://api.tensorlake.ai/applications/normalize_file_type_and_upload \
 Swap the `file_url` for an `https://...` URL when the file is on a
 public web server or behind a pre-signed link.
 
+**Structured extraction over HTTP.** Same endpoint — add a
+`structured_extraction_requests` array to the body. Each entry needs a
+`schema_name` plus a `json_schema` *string* (the JSON schema, serialized
+with `json.dumps(...)`, not a nested JSON object). The schema travels
+inside the request, so a new Pydantic model does **not** require
+`tl deploy`:
+
+```bash
+python - <<'PY' > req.json
+import base64, json, pathlib
+from tensorlake_docai.extraction.schema_collections import Receipt
+
+print(json.dumps({
+    "file_name": "receipt.pdf",
+    "mime_type": "application/pdf",
+    "file_bytes": base64.b64encode(pathlib.Path("receipt.pdf").read_bytes()).decode(),
+    "ocr_model": "gemini",
+    "chunk_strategy": "page",
+    "structured_extraction_requests": [{
+        "schema_name": "Receipt",
+        "json_schema": json.dumps(Receipt.model_json_schema()),
+        "model_provider": "gemini",   # or "openai" | "anthropic"
+        "enable_citation": True,
+        # "skip_ocr": True,           # VLM-only path; skips the OCR branch
+    }],
+}))
+PY
+
+curl https://api.tensorlake.ai/applications/normalize_file_type_and_upload \
+  -H "Authorization: Bearer $TENSORLAKE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  --data @req.json
+```
+
+The extracted JSON lands in `structured_data` on the returned
+`ParsedDocument`. Any locally-defined `BaseModel` works the same way —
+swap the `from tensorlake_docai...` import for your own class.
+
 Fetch the result — the GET blocks until the run finishes, so no polling
 loop is required:
 

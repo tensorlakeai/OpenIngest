@@ -187,9 +187,15 @@ or add to. Common extension points:
 - **Add a VLM enrichment pass.** Table/figure summarization, chart extraction,
   and signature detection all live in `src/tensorlake_docai/vlm/cloud.py` as
   batched passes over the document — add another by following the same shape.
-- **Drop in your own structured-extraction schema.** Any Pydantic `BaseModel`
-  works; the extraction task is schema-agnostic. See
-  `examples/extract_structured.py`'s `SCHEMA_REGISTRY` for the entry point.
+- **Drop in your own structured-extraction schema.** Define a Pydantic
+  `BaseModel` in your own code (no SDK edits needed) and pass
+  `json.dumps(YourModel.model_json_schema())` to `StructuredExtractionRequest`.
+  See `examples/extract_structured.py` for a runnable end-to-end wiring and
+  [`docs/running.md`](docs/running.md) §"Bringing your own schema" for the
+  recommended pattern. The SDK also ships a few sample schemas
+  (`Invoice`, `Customer`, `BankStatement`, `Receipt`) in
+  `tensorlake_docai.extraction.schema_collections` you can import for quick
+  testing.
 
 The `dots-ocr` backend doubles as the reference implementation for serving a
 GPU model on this pipeline — vLLM engine setup, model caching across
