@@ -296,7 +296,7 @@ class FullPageTextractTask:  # type: ignore
             except Exception as e:
                 print(f"[FTT] Failed to initialize Textract extractor: {e}")
                 raise RequestException(
-                    message="Service temporarily unavailable. Please contact TensorLake support with the trace ID of the job."
+                    message="Service temporarily unavailable. Please contact Tensorlake support with the trace ID of the job."
                 )
 
     def _create_page_elements_from_layout_fragments(
@@ -425,6 +425,6 @@ class FullPageTextractTask:  # type: ignore
         print(f"🔍 Exception args: {exception.args}")
 
         if not user_error_message:
-            user_error_message = "Document processing failed. Please try again or contact TensorLake support with the trace ID of the job."
+            user_error_message = "Document processing failed. Please try again or contact Tensorlake support with the trace ID of the job."
 
         raise RequestException(message=user_error_message)

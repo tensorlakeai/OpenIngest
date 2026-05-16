@@ -4,7 +4,7 @@ Output Formatter
 
 This module provides a function to format a ParseResult from previous steps into
 the final ParsedDocumentRef output format, handling all token aggregation
-and V1/V2 format requirements consistently.
+consistently.
 """
 
 import json
@@ -12,7 +12,6 @@ from typing import Optional, List, Dict, Any
 
 from tensorlake_docai.pipeline.api import (
     StructuredData,
-    StructuredDataByPage,
     ParsedDocumentRef,
     ParsedDocument,
     Usage,
@@ -35,12 +34,10 @@ def format_final_output(
     """
     print("=== format_final_output ===")
     parsed_document = _create_parsed_document(result)
-    v1_request = _is_v1_request(result)
-    _attach_structured_data(parsed_document, result, v1_request)
+    _attach_structured_data(parsed_document, result)
     usage = _calculate_usage(result)
     final_output = _create_final_output(parsed_document, usage)
     print("=== end of format_final_output ===")
-    # print("final_output", final_output)
 
     return final_output
 
@@ -61,34 +58,21 @@ def _create_parsed_document(result: ParseResult) -> ParsedDocument:
     return parsed_document
 
 
-def _is_v1_request(result: ParseResult) -> bool:
-    """Determine if this is a V1 or V2 format request."""
-    return bool(result.request.structured_extraction)
-
-
-def _attach_structured_data(
-    parsed_document: ParsedDocument, result: ParseResult, v1_request: bool
-) -> None:
+def _attach_structured_data(parsed_document: ParsedDocument, result: ParseResult) -> None:
     """
     Attach structured data to the parsed document.
     """
-    structured_data_results = []
+    if not result.structured_outputs_by_page:
+        return
 
-    if result.structured_outputs_by_page:
-        processed_structured_data = _process_structured_outputs(
-            result.structured_outputs_by_page, result, v1_request
-        )
-        structured_data_results.extend(processed_structured_data)
+    structured_data_results = _process_structured_outputs(result.structured_outputs_by_page)
 
     if structured_data_results:
-        if v1_request:
-            parsed_document.structured_data = StructuredDataByPage(pages=structured_data_results)
-        else:
-            parsed_document.structured_data = structured_data_results
+        parsed_document.structured_data = structured_data_results
 
 
 def _process_structured_outputs(
-    structured_outputs_by_page: Dict[Any, Any], result: ParseResult, v1_request: bool
+    structured_outputs_by_page: Dict[Any, Any],
 ) -> List[StructuredData]:
     """
     Process structured outputs from `structured_outputs_by_page`.
@@ -97,53 +81,22 @@ def _process_structured_outputs(
 
     for page_key, structured_output in structured_outputs_by_page.items():
         try:
-            # Handle different key formats:
-            # - (int, int): single page with chunk index (page_number, chunk_index)
-            # - (tuple, int): multiple pages with chunk index ((page1, page2, ...), chunk_index)
+            # page_key shape is (page_number_or_tuple, chunk_index); unpack to a flat page list.
             if isinstance(page_key, tuple) and len(page_key) == 2:
-                if isinstance(page_key[0], tuple):
-                    # Multiple pages with chunk index: ((page1, page2, ...), chunk_index)
-                    pages = list(page_key[0])
-                else:
-                    # Single page with chunk index: (page_number, chunk_index)
-                    pages = [page_key[0]]
+                pages = list(page_key[0]) if isinstance(page_key[0], tuple) else [page_key[0]]
             else:
-                # Fallback for any other format
-                if isinstance(page_key, tuple):
-                    pages = list(page_key)
-                else:
-                    pages = [page_key]
+                pages = list(page_key) if isinstance(page_key, tuple) else [page_key]
 
-            if v1_request:
+            for schema_name, result_data in structured_output.items():
                 structured_data_pages.append(
                     StructuredData(
-                        data=json.loads(structured_output),
+                        data=(
+                            json.loads(result_data) if isinstance(result_data, str) else result_data
+                        ),
                         page_numbers=pages,
-                        schema_name=result.request.structured_extraction.schema_name,
+                        schema_name=schema_name,
                     )
                 )
-            else:
-                if isinstance(structured_output, dict):
-                    for schema_name, result_data in structured_output.items():
-                        structured_data_pages.append(
-                            StructuredData(
-                                data=(
-                                    json.loads(result_data)
-                                    if isinstance(result_data, str)
-                                    else result_data
-                                ),
-                                page_numbers=pages,
-                                schema_name=schema_name,
-                            )
-                        )
-                else:
-                    structured_data_pages.append(
-                        StructuredData(
-                            data=json.loads(structured_output),
-                            page_numbers=pages,
-                            schema_name="default",
-                        )
-                    )
         except Exception as e:
             print(f"Error processing structured output: {e}\n\n{structured_output}")
             raise Exception(f"Error processing structured output: {e}")

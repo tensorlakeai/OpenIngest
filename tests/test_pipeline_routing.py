@@ -102,10 +102,12 @@ def test_text_file_with_structured_extraction_goes_to_structured_extraction():
     from tensorlake_docai.pipeline.api import StructuredExtractionRequest
 
     req = _text_request(
-        structured_extraction=StructuredExtractionRequest(
-            json_schema='{"type":"object"}',
-            schema_name="x",
-        )
+        structured_extraction_requests=[
+            StructuredExtractionRequest(
+                json_schema='{"type":"object"}',
+                schema_name="x",
+            )
+        ]
     )
     assert routing.file_convertor_should_go_to_structured_extraction(req)
     assert not routing.file_convertor_should_go_to_output_formatter(req)
@@ -131,10 +133,12 @@ def test_post_ocr_structured_extraction_routes_to_se():
 
     req = _pdf_request(
         ocr_model="azure-di",
-        structured_extraction=StructuredExtractionRequest(
-            json_schema='{"type":"object"}',
-            schema_name="x",
-        ),
+        structured_extraction_requests=[
+            StructuredExtractionRequest(
+                json_schema='{"type":"object"}',
+                schema_name="x",
+            )
+        ],
     )
     parse_result = _parse_result(req, [_element(PageFragmentType.TEXT, "hello")])
 
@@ -182,10 +186,12 @@ def test_should_skip_ocr_when_structured_extraction_says_so():
     from tensorlake_docai.pipeline.api import StructuredExtractionRequest
 
     req = _pdf_request(
-        structured_extraction=StructuredExtractionRequest(
-            json_schema='{"type":"object"}',
-            schema_name="x",
-            skip_ocr=True,
-        )
+        structured_extraction_requests=[
+            StructuredExtractionRequest(
+                json_schema='{"type":"object"}',
+                schema_name="x",
+                skip_ocr=True,
+            )
+        ]
     )
     assert routing.should_skip_ocr(req)

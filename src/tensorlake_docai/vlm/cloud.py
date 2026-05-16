@@ -28,6 +28,7 @@ from tensorlake.applications import RequestError as RequestException
 from tensorlake_docai.vlm.workflow_images import vlm_extraction_image
 from tensorlake_docai.pipeline.routing import (
     create_classification_choice_and_prompt,
+    skip_ocr_requests,
     vlm_extraction_should_go_to_structured_extraction,
 )
 from tensorlake_docai.extraction.chunking_functions import ChunkingStrategy
@@ -556,7 +557,7 @@ class VLMExtractionTask(BatchProcessor):
         # We pass the schema as a string, because the underlying model providers expect a string
         json_schema = extraction_request.json_schema
 
-        chunk_strategy = getattr(extraction_request, "chunking_strategy", None)
+        chunk_strategy = extraction_request.chunking_strategy
 
         # pages to process for this extraction request
         target_pages = document_pages
@@ -666,7 +667,7 @@ class VLMExtractionTask(BatchProcessor):
                 print(f"Error during structured extraction: {e}")
                 # User-facing error - no internal details
                 raise RequestException(
-                    message="Data extraction failed. Please try again or contact TensorLake support with the trace ID of the job."
+                    message="Data extraction failed. Please try again or contact Tensorlake support with the trace ID of the job."
                 )
 
         return outputs_by_page
@@ -907,30 +908,7 @@ class VLMExtractionTask(BatchProcessor):
 
     async def _process_structured_extraction_batch(self, page_images_dict, batch_number):
         """Process structured extraction for a batch of pages if skip_ocr is enabled."""
-        # Check if we have structured extraction requests with skip_ocr
-        v1_request = False
-        if self._current_parse_result.request.structured_extraction:
-            v1_request = True
-
-        structured_extraction_requests = []
-        if (
-            v1_request
-            and self._current_parse_result.request.structured_extraction
-            and self._current_parse_result.request.structured_extraction.skip_ocr
-        ):
-            if self._current_parse_result.request.chunk_strategy:
-                self._current_parse_result.request.structured_extraction.chunking_strategy = (
-                    self._current_parse_result.request.chunk_strategy
-                )
-            structured_extraction_requests = [
-                self._current_parse_result.request.structured_extraction
-            ]
-        elif self._current_parse_result.request.structured_extraction_requests:
-            structured_extraction_requests = [
-                req
-                for req in self._current_parse_result.request.structured_extraction_requests
-                if req.skip_ocr
-            ]
+        structured_extraction_requests = skip_ocr_requests(self._current_parse_result.request)
 
         if not structured_extraction_requests:
             return
@@ -939,8 +917,7 @@ class VLMExtractionTask(BatchProcessor):
         page_chunked_requests = []
         none_chunked_requests = []
         for extraction_request in structured_extraction_requests:
-            chunk_strategy = getattr(extraction_request, "chunking_strategy", None)
-            if chunk_strategy == ChunkingStrategy.PAGE.value:
+            if extraction_request.chunking_strategy == ChunkingStrategy.PAGE.value:
                 page_chunked_requests.append(extraction_request)
             else:
                 # Defer None-chunked requests until after all batches complete
@@ -1024,14 +1001,11 @@ class VLMExtractionTask(BatchProcessor):
                         message=f"Error getting valid JSON from structured extraction: {e}"
                     )
 
-                if v1_request:
-                    self._current_parse_result.structured_outputs_by_page[page_key] = json_result
-                else:
-                    if page_key not in self._current_parse_result.structured_outputs_by_page:
-                        self._current_parse_result.structured_outputs_by_page[page_key] = {}
-                    self._current_parse_result.structured_outputs_by_page[page_key][
-                        schema_name
-                    ] = json_result
+                if page_key not in self._current_parse_result.structured_outputs_by_page:
+                    self._current_parse_result.structured_outputs_by_page[page_key] = {}
+                self._current_parse_result.structured_outputs_by_page[page_key][
+                    schema_name
+                ] = json_result
 
     async def _run_deferred_structured_extraction(self, parse_result: ParseResult):
         """
@@ -1039,41 +1013,17 @@ class VLMExtractionTask(BatchProcessor):
         so page_class info across the whole document is available. To avoid OOM, we re-generate
         the small set of page images (<=5) needed for extraction instead of storing them according to the page number subset.
         """
-        # Gather skip_ocr structured extraction requests
-        v1_request = False
-        if parse_result.request.structured_extraction:
-            v1_request = True
-
-        structured_extraction_requests = []
-        if (
-            v1_request
-            and parse_result.request.structured_extraction
-            and parse_result.request.structured_extraction.skip_ocr
-        ):
-            structured_extraction_requests = [parse_result.request.structured_extraction]
-        elif parse_result.request.structured_extraction_requests:
-            structured_extraction_requests = [
-                req
-                for req in (parse_result.request.structured_extraction_requests or [])
-                if req.skip_ocr
-            ]
+        structured_extraction_requests = skip_ocr_requests(parse_result.request)
 
         if not structured_extraction_requests:
             return
 
         # Filter only None-chunked requests: treat anything not 'page' as none-chunked
-        none_chunked_requests = []
-        for extraction_request in structured_extraction_requests:
-            chunk_strategy = getattr(extraction_request, "chunking_strategy", None)
-            if not chunk_strategy and v1_request and parse_result.request.chunk_strategy:
-                chunk_strategy = parse_result.request.chunk_strategy
-            norm = (
-                chunk_strategy.strip().lower()
-                if isinstance(chunk_strategy, str)
-                else chunk_strategy
-            )
-            if norm != ChunkingStrategy.PAGE.value and norm != "page":
-                none_chunked_requests.append(extraction_request)
+        none_chunked_requests = [
+            req
+            for req in structured_extraction_requests
+            if req.chunking_strategy != ChunkingStrategy.PAGE.value
+        ]
 
         if not none_chunked_requests:
             return
@@ -1181,12 +1131,9 @@ class VLMExtractionTask(BatchProcessor):
                         message=f"Error getting valid JSON from structured extraction: {e}"
                     )
 
-                if v1_request:
-                    parse_result.structured_outputs_by_page[page_key] = json_result
-                else:
-                    if page_key not in parse_result.structured_outputs_by_page:
-                        parse_result.structured_outputs_by_page[page_key] = {}
-                    parse_result.structured_outputs_by_page[page_key][schema_name] = json_result
+                if page_key not in parse_result.structured_outputs_by_page:
+                    parse_result.structured_outputs_by_page[page_key] = {}
+                parse_result.structured_outputs_by_page[page_key][schema_name] = json_result
 
     async def _classify_pages_with_text(self, parse_result: ParseResult):
         """
@@ -1330,12 +1277,8 @@ class VLMExtractionTask(BatchProcessor):
                 return format_final_output(parse_result)
 
         # Determine if any task requires page images based on skip_ocr flag and vlm related tasks
-        skip_ocr = (
-            parse_result.request.structured_extraction
-            and parse_result.request.structured_extraction.skip_ocr
-        ) or any(
-            req.skip_ocr for req in (parse_result.request.structured_extraction_requests or [])
-        )
+        skip_ocr_reqs = skip_ocr_requests(parse_result.request)
+        skip_ocr = bool(skip_ocr_reqs)
 
         needs_images = (
             parse_result.request.table_summarization
@@ -1377,37 +1320,15 @@ class VLMExtractionTask(BatchProcessor):
 
             # Validation for structured extraction with skip_ocr when chunking is None
             if skip_ocr:
-                # Collect all skip_ocr extraction requests to check chunking
-                skip_ocr_requests = []
-                if (
-                    parse_result.request.structured_extraction
-                    and parse_result.request.structured_extraction.skip_ocr
-                ):
-                    skip_ocr_requests.append(parse_result.request.structured_extraction)
-                if parse_result.request.structured_extraction_requests:
-                    skip_ocr_requests.extend(
-                        [
-                            req
-                            for req in parse_result.request.structured_extraction_requests
-                            if req.skip_ocr
-                        ]
-                    )
-
                 # Check if any skip_ocr request has None chunking
-                for extraction_request in skip_ocr_requests:
-                    chunk_strategy = getattr(extraction_request, "chunking_strategy", None)
-                    # only take chunk_strategy in v1 request
-                    if (
-                        not chunk_strategy
-                        and parse_result.request.structured_extraction is extraction_request
-                        and parse_result.request.chunk_strategy
-                    ):
-                        chunk_strategy = parse_result.request.chunk_strategy
-
+                for extraction_request in skip_ocr_reqs:
                     # If chunking is None:
                     # - If page_classes specified: handle per-class later (no early error here)
                     # - If no page_classes: enforce global <=5 pages rule early
-                    if not chunk_strategy and not getattr(extraction_request, "page_classes", None):
+                    if (
+                        not extraction_request.chunking_strategy
+                        and not extraction_request.page_classes
+                    ):
                         if parse_result.document_layout.total_pages > 5:
                             raise RequestException(
                                 message=f"Structured extraction with skip_ocr=True and no chunking strategy is only supported for documents with 5 or fewer pages. "

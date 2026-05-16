@@ -1,6 +1,6 @@
 # OCR models
 
-Tensorlake Document AI ships four OCR backends. Pick the one that matches your
+Open Ingest ships four OCR backends. Pick the one that matches your
 constraints (cost, latency, features, deployment model) and pass it via
 `ocr_model` on the `ParseRequest`.
 

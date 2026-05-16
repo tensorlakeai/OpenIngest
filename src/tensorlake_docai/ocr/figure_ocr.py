@@ -231,7 +231,7 @@ class OvisFigureOCRTask(BatchProcessor):
         # Load tokenizer
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_dir, trust_remote_code=True)
 
-        # Initialize sync vLLM engine (TensorLake recreates event loops per request,
+        # Initialize sync vLLM engine (Tensorlake recreates event loops per request,
         # which kills AsyncLLMEngine)
         self.llm = LLM(
             model=self.model_dir,

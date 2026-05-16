@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #!/usr/bin/env python
 """
-Run structured extraction against a JSON schema with Tensorlake Document AI.
+Run structured extraction against a JSON schema with Open Ingest.
 
 Usage:
     python examples/extract_structured.py --file invoice.pdf --schema Invoice --local
@@ -99,7 +99,7 @@ def main() -> None:
         schema_name=args.schema,
         skip_ocr=args.skip_ocr,
         enable_citation=args.enable_citation,
-        combine_results=True,
+        chunking_strategy=args.chunk_strategy,
     )
 
     path = args.file
@@ -109,8 +109,7 @@ def main() -> None:
             file_name=Path(path).name,
             mime_type="application/pdf",
             ocr_model=args.ocr_model,
-            chunk_strategy=args.chunk_strategy,
-            structured_extraction=se_req,
+            structured_extraction_requests=[se_req],
         )
     else:
         local = Path(path)
@@ -119,8 +118,7 @@ def main() -> None:
             file_name=local.name,
             mime_type="application/pdf",
             ocr_model=args.ocr_model,
-            chunk_strategy=args.chunk_strategy,
-            structured_extraction=se_req,
+            structured_extraction_requests=[se_req],
         )
 
     runner = run_local_application if args.local else run_remote_application
@@ -136,7 +134,7 @@ def main() -> None:
         print("No structured_data returned — check the schema and provider keys")
         return
 
-    print(parsed.structured_data.model_dump_json(indent=2))
+    print(json.dumps([item.model_dump() for item in parsed.structured_data], indent=2))
 
 
 if __name__ == "__main__":

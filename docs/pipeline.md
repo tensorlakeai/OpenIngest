@@ -1,6 +1,25 @@
-# TensorLake Document AI Pipeline - Mermaid Flowchart
+# Open Ingest Pipeline - Mermaid Flowchart
 
-## How to View/Edit This Diagram:
+This document is a visual reference for the end-to-end ingestion DAG. The pipeline
+flows: **upload → file conversion → routing → OCR / layout → optional VLM enrichment
+→ optional structured extraction → assembled output**. Each stage is a Tensorlake
+`@function` that runs in its own Firecracker microVM, with S3 as the durable substrate
+between steps — so any stage can be retried, resumed, or inspected in isolation.
+
+The diagrams below show the full graph and per-branch detail; use them to find the
+function that owns a given behavior before diving into `src/tensorlake_docai/`.
+
+A few terms used in the diagrams:
+
+- **`skip_ocr`** — a per-request flag on `StructuredExtractionRequest`. When
+  `True`, the pipeline skips OCR entirely and feeds page images directly to a
+  vision LLM (Gemini) for structured extraction. Useful for visually dense
+  documents where OCR misses layout cues.
+- **Chunking strategies** — `none` (whole doc), `page` (one chunk per page),
+  `section` / `fragment` (layout-driven), or `patterns` (regex boundaries). Set
+  per-extraction via `StructuredExtractionRequest.chunking_strategy`.
+
+## How to View/Edit This Diagram
 
 1. **GitHub/GitLab**: Paste this code in a .md file - it will render automatically
 2. **VS Code**: Install "Markdown Preview Mermaid Support" extension
@@ -79,7 +98,7 @@ flowchart TD
     PostOCR -->|Structured<br/>Extraction Only| SETask[StructuredExtraction]
     
     %% VLM Task Details
-    VLMTask --> VLMProcess[VLM Batch Processing:<br/>1. Table Summarization<br/>2. Figure Summarization<br/>3. Signature Detection<br/>4. Page Classification<br/>5. Struct Extract skip_ocr]
+    VLMTask --> VLMProcess[VLM Batch Processing:<br/>1. Table Summarization<br/>2. Figure Summarization<br/>3. Signature Detection<br/>4. Page Classification<br/>5. Structured Extraction when skip_ocr=True]
     VLMDirect --> VLMProcess
     VLMText --> OutVLM
     
@@ -95,7 +114,7 @@ flowchart TD
     SEProcess --> OutSE[OutputFormatter]
     
     %% Final Output
-    OutText --> Final[Final Output:<br/>- Aggregate tokens<br/>- Format response<br/>- V1/V2 format<br/>- ParsedDocumentRef]
+    OutText --> Final[Final Output:<br/>- Aggregate tokens<br/>- Format response<br/>- ParsedDocumentRef]
     OutOCR --> Final
     OutVLM --> Final
     OutSE --> Final
@@ -144,7 +163,7 @@ flowchart LR
     F3 --> G
     F4 --> G
     
-    G -->|VLM Tasks| H[VLM Processing<br/>• Table/Figure: OpenAI<br/>• Signatures: Textract<br/>• Page Class: OpenAI<br/>• SE skip_ocr: Gemini]
+    G -->|VLM Tasks| H[VLM Processing<br/>• Table/Figure: OpenAI<br/>• Signatures: Textract<br/>• Page Class: OpenAI<br/>• Structured Extraction skip_ocr: Gemini]
     G -->|LLM SE Only| J
     G -->|None| K
     
@@ -221,7 +240,7 @@ flowchart TD
     SEStart[StructuredExtraction Start] --> CheckVLM{VLM outputs<br/>exist?}
     
     CheckVLM -->|Yes| SkipLLM[Skip LLM Extraction<br/>Use VLM results]
-    CheckVLM -->|No| GetRequests[Get Extraction Requests<br/>V1 or V2 format]
+    CheckVLM -->|No| GetRequests[Get structured_extraction_requests]
     
     GetRequests --> FilterPages{Filter by<br/>page_classes?}
     

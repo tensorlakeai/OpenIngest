@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """
-`tl deploy` entrypoint for the Tensorlake Document AI pipeline.
+`tl deploy` entrypoint for the Open Ingest pipeline.
 
 This file must sit ONE LEVEL ABOVE the `tensorlake_docai/` package
 (i.e. at `src/workflow.py`, not inside `src/tensorlake_docai/`).

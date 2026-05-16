@@ -17,7 +17,6 @@ from tensorlake_docai.pipeline.api import PageFragmentType
 from tensorlake_docai.pipeline.simple_page_creator import SimplePageCreator, ImageDimensions
 from tensorlake_docai.postprocess.output_cleaner import OutputCleaner
 
-
 # OCR Constants
 PADDING = 4
 OCR_LAYOUT_MIN_PIXELS = 3136  # Standard minimum

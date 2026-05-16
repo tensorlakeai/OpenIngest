@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #!/usr/bin/env python
 """
-Parse a single PDF (or image / DOCX) with Tensorlake Document AI.
+Parse a single PDF (or image / DOCX) with Open Ingest.
 
 Usage:
     # Local dry-run, no deploy needed
