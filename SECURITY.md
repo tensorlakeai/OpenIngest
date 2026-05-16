@@ -19,7 +19,7 @@ mitigation timeline within 14 days for confirmed issues.
 In scope:
 
 - Code under `src/tensorlake_docai/` (including the deploy entrypoint
-  `src/tensorlake_docai/workflow.py`)
+  `src/workflow.py`)
 - Example code that demonstrates an unsafe pattern
 
 Out of scope:

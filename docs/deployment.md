@@ -7,7 +7,7 @@ you can invoke the workflow remotely from any client.
 
 ## 1. Get the code
 
-Clone (or fork) the repo — `tl deploy` needs `src/tensorlake_docai/workflow.py`,
+Clone (or fork) the repo — `tl deploy` needs `src/workflow.py`,
 which isn't shipped via PyPI:
 
 ```bash
@@ -79,15 +79,20 @@ copy the variable names from there straight into `tl secrets set`.
 ## 3. Deploy the workflow
 
 ```bash
-tl deploy src/tensorlake_docai/workflow.py
+tl deploy src/workflow.py
 ```
 
-`src/tensorlake_docai/workflow.py` imports the application entrypoint
+`src/workflow.py` imports the application entrypoint
 (`normalize_file_type_and_upload` from `pipeline.file_converter`) and every
 downstream task. Tensorlake walks the imported symbols to register the DAG.
-The entry file must live at the package root so every registered task's
-source file resolves to a path inside the deploy directory — the SDK
-rejects deployments where a function is defined outside that tree.
+The entry file must sit **one level above** the `tensorlake_docai/` package
+(i.e. at `src/workflow.py`) so the bundled zip keeps `tensorlake_docai/`
+intact — otherwise the absolute imports in the submodules
+(`from tensorlake_docai.X import ...`) can't resolve inside the function
+executor and you'll see `ModuleNotFoundError: No module named 'tensorlake_docai'`.
+The SDK's recursive check (`import_file_path.startswith(code_dir_path)`)
+still requires every registered task to live under `src/` — true here, since
+they're all defined inside `src/tensorlake_docai/...`.
 
 You should see one line per `@function()` registered, ending with the
 deployed application id.
@@ -99,7 +104,44 @@ The deployed app's `@application()` entrypoint is
 URL path segment is that function name. You can call it from a Python
 client or directly over HTTP.
 
+### Picking a file input
+
+`ParseRequest` accepts the file in **one of two** mutually-exclusive
+forms — set exactly one:
+
+| Field | Use it when… | Value |
+|---|---|---|
+| `file_bytes` | the PDF/image lives on your local disk | base64-encoded raw bytes (string) |
+| `file_url` | the file is already in S3 or reachable over HTTP(S) | `"s3://my-bucket/key.pdf"` or `"https://example.com/inv.pdf"` |
+
+`file_name` and `mime_type` are required in both cases — the file
+converter dispatches on `mime_type`, and `file_name` shows up in
+logs and the output artifact.
+
+**Size caveat for `file_bytes`.** Base64 inflates payload size by
+~33 %, so a 10 MB PDF becomes ~13 MB of JSON. The Tensorlake HTTP
+ingress will reject very large bodies — a safe rule of thumb is to
+keep raw file size under ~25 MB when using `file_bytes`. Anything
+bigger should go through `file_url` (upload to S3 first; the Textract
+path already needs `S3_BUCKET_NAME` so the creds are usually in
+place).
+
+**`s3://` URLs.** Two equivalent forms:
+
+- Bucket-in-URL: `s3://my-bucket/path/to/invoice.pdf` — works without
+  `S3_BUCKET_NAME` set.
+- Bare key: `s3://path/to/invoice.pdf` — requires `S3_BUCKET_NAME` to
+  be registered as a Tensorlake secret; the worker prefixes the bucket
+  automatically. The same `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` /
+  `AWS_REGION` secrets used by Textract are reused for the fetch.
+
+**`https://` URLs.** Fetched with a plain `GET` from the worker, no
+auth header injected. If the URL needs a signature (e.g. a pre-signed
+S3 link), put the signature inside the URL itself.
+
 ### From a Python client
+
+Local file via `file_bytes`:
 
 ```python
 from tensorlake.applications import run_remote_application
@@ -118,10 +160,31 @@ print(handle.id)
 result = handle.output()
 ```
 
+Remote file via `file_url` (S3 or HTTPS) — same request, swap the input:
+
+```python
+req = ParseRequest(
+    file_name="invoice.pdf",
+    mime_type="application/pdf",
+    file_url="s3://my-bucket/invoices/invoice.pdf",   # or "https://…"
+    ocr_model="azure-di",
+)
+```
+
 ### Over HTTP
 
 Same `ParseRequest` payload, just serialized as JSON. The URL segment
-matches the `@application()` function name:
+matches the `@application()` function name.
+
+All requests must send **three** headers:
+
+- `Authorization: Bearer $TENSORLAKE_API_KEY` — auth.
+- `Content-Type: application/json` — describes the body.
+- `Accept: application/json` — **required**. Omitting it returns
+  `HTTP 400 — accept header must be application/json or text/event-stream`.
+  Use `text/event-stream` instead if you want a streaming response.
+
+**Local file (base64 in the body):**
 
 ```bash
 # Build the request body (ParseRequest as JSON)
@@ -138,9 +201,32 @@ print(json.dumps({
 curl https://api.tensorlake.ai/applications/normalize_file_type_and_upload \
   -H "Authorization: Bearer $TENSORLAKE_API_KEY" \
   -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
   --data @req.json
 # → {"request_id":"beae8736ece31ef9"}
 ```
+
+**Remote file (S3 or HTTPS via `file_url`):**
+
+```bash
+cat > req.json <<'JSON'
+{
+  "file_name": "invoice.pdf",
+  "mime_type": "application/pdf",
+  "file_url": "s3://my-bucket/invoices/invoice.pdf",
+  "ocr_model": "azure-di"
+}
+JSON
+
+curl https://api.tensorlake.ai/applications/normalize_file_type_and_upload \
+  -H "Authorization: Bearer $TENSORLAKE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  --data @req.json
+```
+
+Swap the `file_url` for an `https://...` URL when the file is on a
+public web server or behind a pre-signed link.
 
 Fetch the result — the GET blocks until the run finishes, so no polling
 loop is required:
@@ -148,7 +234,8 @@ loop is required:
 ```bash
 curl -X GET \
   https://api.tensorlake.ai/applications/normalize_file_type_and_upload/requests/<request_id>/output \
-  -H "Authorization: Bearer $TENSORLAKE_API_KEY"
+  -H "Authorization: Bearer $TENSORLAKE_API_KEY" \
+  -H "Accept: application/json"
 ```
 
 The response body is the `ParseResult` JSON — the same object

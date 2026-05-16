@@ -111,7 +111,7 @@ What `--local` does:
 export TENSORLAKE_API_KEY=...
 # plus whatever provider keys your request will use
 
-tl deploy src/tensorlake_docai/workflow.py
+tl deploy src/workflow.py
 python examples/parse_pdf.py --file my.pdf --ocr-model gemini
 ```
 

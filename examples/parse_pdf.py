@@ -8,7 +8,7 @@ Usage:
     python examples/parse_pdf.py --file my.pdf --local
 
     # Against a deployed workflow
-    tl deploy src/tensorlake_docai/workflow.py
+    tl deploy src/workflow.py
     python examples/parse_pdf.py --file my.pdf
 
     # With VLM enrichment
